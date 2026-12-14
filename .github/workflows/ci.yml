@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev_main]
   pull_request:
+  # Reused by release.yml so a tag is only deployed after the full check suite passes.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

@@ -39,7 +39,7 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
 
 - **Date:** 2026-12-14 · **Status:** Accepted
 - **Decision:** helmet, `x-powered-by` off, CORS allow-list (`CORS_ORIGINS`), JSON body limit 10 kB, rate limit (300 req/min/IP default; disabled in tests), pino redaction of auth/cookie headers, env validated at boot, Docker image runs as non-root.
-- **Note:** If automated graders send bursts from one IP, raise `RATE_LIMIT_MAX` in the hosted env.
+- **Note:** If automated graders send bursts from one IP, raise `RATE_LIMIT_MAX`.
 
 ## ADR-007: Observability — pino + pino-http, health probes
 
@@ -65,7 +65,7 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
 ## ADR-011: compression middleware
 
 - **Date:** 2026-12-14 · **Status:** Provisional
-- **Decision:** `compression()` enabled for JSON responses. Remove if the hosting platform's proxy/CDN already compresses (saves CPU).
+- **Decision:** `compression()` enabled for JSON responses. Remove if a reverse proxy/CDN in front already compresses (saves CPU).
 
 ## ADR-012: GitHub Actions CI, branch protection, Dependabot
 
@@ -73,4 +73,12 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
 - **Context:** Next step after scaffolding: a public GitHub repo and an automated quality gate.
 - **Decision:** One `ci.yml` workflow (details in `docs/CI-CD.md`); protected `main` requiring a PR and green `ci`, `docker`; Dependabot weekly for npm and Actions. Actions on their current majors (checkout/setup-node/upload-artifact v7, Buildx v4, build-push v7), which run on Node 24.
 - **Alternatives:** Separate workflows per check (more parallel, slower overall for a small repo); required reviews (impossible for a solo developer).
-- **Consequences:** Every change runs the full check suite in about 1 minute. CD is deferred until hosting is chosen.
+- **Consequences:** Every change runs the full check suite in about 1 minute. Deployment: see ADR-013.
+
+## ADR-013: Branching model and tag-based releases; no hosting
+
+- **Date:** 2026-12-14 · **Status:** Accepted (chosen by project owner)
+- **Context:** Releases should be explicit. Hosting is optional in the assignment; free VPS options were evaluated (Oracle Cloud Always Free: registration failed; Google Cloud free `e2-micro`: workable but US-only and 1 GB RAM) and the owner decided not to host.
+- **Decision:** `main` (release tags only) / `dev_main` (default, integration) / `feat|fix|chore|hotfix/*`, enforced by a required `branch-policy` check. A `vX.Y.Z` tag on `main` runs the full CI suite and creates a GitHub Release. No deployment workflow, server scripts or production environment.
+- **Alternatives:** Tag-triggered deploy to a single VPS with Docker Compose + Caddy (built, then removed); managed PaaS (cold starts on free tiers).
+- **Consequences:** Reviewers run the app locally using the README. If hosting is wanted later, add a deploy job after the `ci` job in `release.yml`.

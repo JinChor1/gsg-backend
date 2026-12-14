@@ -1,5 +1,11 @@
 import { DrizzleQueryError } from 'drizzle-orm'
-import { isUniqueViolation, pgErrorCode, PG_UNIQUE_VIOLATION } from './pg-errors.js'
+import {
+  isNotNullViolation,
+  isUniqueViolation,
+  pgErrorCode,
+  PG_NOT_NULL_VIOLATION,
+  PG_UNIQUE_VIOLATION,
+} from './pg-errors.js'
 
 const unique = (constraint?: string) =>
   Object.assign(new Error('duplicate key'), { code: PG_UNIQUE_VIOLATION, constraint })
@@ -58,5 +64,45 @@ describe('pgErrorCode', () => {
     ['string', '22021', undefined],
   ])('%s → %p', (_label, err, expected) => {
     expect(pgErrorCode(err)).toBe(expected)
+  })
+})
+
+describe('isNotNullViolation', () => {
+  const notNull = (column?: string) =>
+    Object.assign(new Error('null value in column'), { code: PG_NOT_NULL_VIOLATION, column })
+
+  it('uses SQLSTATE 23502', () => {
+    expect(PG_NOT_NULL_VIOLATION).toBe('23502')
+  })
+
+  it.each<[string, unknown, string | undefined, boolean]>([
+    ['top-level, any column', notNull('form_teacher_id'), undefined, true],
+    ['top-level, matching column', notNull('form_teacher_id'), 'form_teacher_id', true],
+    ['top-level, other column', notNull('name'), 'form_teacher_id', false],
+    ['top-level, no column reported', notNull(), 'form_teacher_id', false],
+    ['in DrizzleQueryError.cause, any column', wrap(notNull('x')), undefined, true],
+    [
+      'in DrizzleQueryError.cause, matching',
+      wrap(notNull('form_teacher_id')),
+      'form_teacher_id',
+      true,
+    ],
+    ['in DrizzleQueryError.cause, other column', wrap(notNull('name')), 'form_teacher_id', false],
+    ['unique violation', unique('form_teacher_id'), undefined, false],
+    ['unique violation with matching column', { code: '23505', column: 'c' }, 'c', false],
+    [
+      'other code in cause',
+      wrap(Object.assign(new Error('x'), { code: '23503', column: 'c' })),
+      'c',
+      false,
+    ],
+    ['column only matches on constraint field', { code: '23502', constraint: 'c' }, 'c', false],
+    ['cause nested two levels deep', { cause: { cause: notNull('c') } }, 'c', false],
+    ['plain Error', new Error('boom'), undefined, false],
+    ['null', null, undefined, false],
+    ['undefined', undefined, undefined, false],
+    ['string', '23502', undefined, false],
+  ])('%s → %p', (_label, err, column, expected) => {
+    expect(isNotNullViolation(err, column)).toBe(expected)
   })
 })

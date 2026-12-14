@@ -103,3 +103,15 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
     - Not done: a separate, tighter rate limit for POST (could throttle automated graders); pagination (the spec's list shape has none).
 - **Alternatives:** pre-checking email existence (extra query, still racy); 400 for duplicates; strict subject enum (could reject graders' values before the list is confirmed).
 - **Consequences:** Classes module reuses `isUniqueViolation`, `requireJson` and the cache-key pattern. DB-level behaviour is covered by integration tests that run in CI against real Postgres/Redis.
+
+## ADR-015: Classes API — single-statement create, cache and integration-test isolation
+
+- **Date:** 2026-12-14 · **Status:** Accepted
+- **Context:** `POST /api/classes` names the form teacher by email, a teacher can be form teacher of only one class, and `level` + `name` must be unique (owner-confirmed A3–A5, A7, A11).
+- **Decision:**
+  - Create is **one statement, one round trip**: `INSERT INTO classes … VALUES ($level, $name, (SELECT id FROM teachers WHERE email = $email)) RETURNING level, name, (SELECT name FROM teachers WHERE id = form_teacher_id)`. An unknown email makes the subquery NULL, so Postgres raises NOT NULL `23502` on `form_teacher_id` (checked before any unique index) → **400** `No teacher with email …`. The unique indexes give `23505` → **409** (`classes_form_teacher_unique`: already a form teacher; `classes_level_name_unique`: duplicate class). No pre-checks, so concurrent requests can't race past the rules.
+  - Drizzle 0.45's `insert().select()` can't omit the `GENERATED ALWAYS` id, so the subquery form is used; all values are bound parameters (pinned by `classes.repository.test.ts`).
+  - `level` is one of `Primary 1` … `Primary 6` (exact after trim). Shared field rules (display text, email) live in `src/lib/zod-fields.ts`, used by both modules; names must also contain a visible character (rejects Hangul/Braille blank fillers).
+  - `GET /api/classes` is one inner-join query ordered by `classes.id`, cached as the serialised body under `classes:list` and invalidated after a successful create. The payload embeds teacher names: teachers can't be updated today, but any future teacher update/delete must invalidate both list keys (`invalidate` accepts several keys in one `DEL`).
+  - Integration test files (`*.int.test.ts`) each hold a Postgres advisory lock for their whole run, because Jest runs files in parallel and each truncates the same tables. Chosen over `--runInBand` (would serialise all unit suites too) and separate Jest runs (would need coverage merging).
+- **Not done (reviewed, judged not worth it now):** building the JSON in Postgres (`json_agg`): it moves the same work to the DB and node-pg would `JSON.parse` it; a CTE create (saves one index probe); case-insensitive `level` + `name` uniqueness (needs a migration and an owner decision); pagination (spec shape has none).

@@ -152,6 +152,13 @@ describe('createTeacherBody — unicode handling (name/subject)', () => {
     expect(firstIssue({ ...valid, subject: value })).toBe(`subject|${CONTROL_MSG}`)
   })
 
+  it('Hangul filler only → Must contain visible characters', () => {
+    expect(firstIssue({ ...valid, name: '\u3164' })).toBe('name|Must contain visible characters')
+    expect(firstIssue({ ...valid, subject: '\u2800 \uFFA0' })).toBe(
+      'subject|Must contain visible characters',
+    )
+  })
+
   it('trims surrounding whitespace (incl. newlines) before the control check', () => {
     expect(createTeacherBody.parse({ ...valid, name: '\n Mary \r\n' }).name).toBe('Mary')
     // String.prototype.trim treats a leading BOM as whitespace.

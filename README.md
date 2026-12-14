@@ -4,7 +4,7 @@
 
 Node.js + TypeScript REST API for administrators to register teachers and classes (GSG full-stack take-home). Frontend: [gsg-frontend](https://github.com/JinChor1/gsg-frontend).
 
-> Status: teachers endpoints done; classes endpoints next ([docs/ROADMAP.md](docs/ROADMAP.md)).
+> Status: all four API endpoints (teachers and classes) done; seed script and API-design notes next ([docs/ROADMAP.md](docs/ROADMAP.md)).
 
 **Stack:** Node 22 · TypeScript · Express 5 · PostgreSQL 17 + Drizzle ORM · Redis 7 (cache + rate limit) · Zod · pino · Jest + supertest.
 
@@ -35,7 +35,7 @@ npm run lint && npm run typecheck
 | ------ | --------------- | ------------------------- |
 | POST   | `/api/teachers` | 201                       |
 | GET    | `/api/teachers` | 200 `{ data: Teacher[] }` |
-| POST   | `/api/classes`  | 201                       |
+| POST   | `/api/classes`  | 201 `Class`               |
 | GET    | `/api/classes`  | 200 `{ data: Class[] }`   |
 
 Errors: 4xx/5xx with `{ "error": "message" }`. Postman collection: [docs/postman](docs/postman/).

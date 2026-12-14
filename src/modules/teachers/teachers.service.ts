@@ -37,6 +37,8 @@ export function createTeachersService({ repo, cache }: TeachersServiceDeps) {
         }
         throw err
       }
+      // A new teacher has no class yet, so 'classes:list' (which embeds teacher
+      // names) is unaffected. A future teacher update/delete must invalidate both.
       await cache.invalidate(TEACHERS_LIST_CACHE_KEY)
       return teacher
     },

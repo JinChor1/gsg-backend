@@ -77,18 +77,19 @@ Appropriate HTTP status (e.g. 400) and JSON body: `{ "error": "Some meaningful e
 
 ## Assumptions
 
-| #   | Assumption                                                                                                                                                    | Status                         |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| A1  | Teacher email is unique (case-insensitive; trimmed and stored lower-cased). Duplicate → **409** `{ "error": "A teacher with email <email> already exists" }`. | Confirmed 2026-12-14           |
-| A2  | `POST /api/teachers` → **201** with the created teacher `{ name, subject, email, contactNumber }` (same shape as a list item).                                | Confirmed 2026-12-14           |
-| A3  | `teacherEmail` that matches no teacher → **400** (invalid reference in body) rather than 404 (the URL resource exists).                                       | Draft                          |
-| A4  | Teacher already a form teacher → **409**.                                                                                                                     | Draft                          |
-| A5  | `level` + `name` combination is unique per class → **409** on duplicate.                                                                                      | Draft                          |
-| A6  | `contactNumber` is an 8-digit Singapore number starting with 6, 8 or 9 (`^[689]\d{7}$`); otherwise **400**.                                                   | Confirmed 2026-12-14           |
-| A7  | `subject` is free text (trimmed, 1–100 chars) until the Figma select list is confirmed; `level` list still to check in Figma.                                 | Confirmed (subject); level TBC |
-| A8  | Lists are ordered by insertion (id) order, oldest first, and unpaginated (spec shape has no paging metadata).                                                 | Confirmed (teachers)           |
-| A9  | Unknown body fields are ignored (stripped).                                                                                                                   | Confirmed 2026-12-14           |
-| A10 | Missing/wrong `Content-Type` on POST → **400** `{ "error": "Content-Type must be application/json" }`.                                                        | Confirmed 2026-12-14           |
+| #   | Assumption                                                                                                                                                                               | Status               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| A1  | Teacher email is unique (case-insensitive; trimmed and stored lower-cased). Duplicate → **409** `{ "error": "A teacher with email <email> already exists" }`.                            | Confirmed 2026-12-14 |
+| A2  | `POST /api/teachers` → **201** with the created teacher `{ name, subject, email, contactNumber }` (same shape as a list item).                                                           | Confirmed 2026-12-14 |
+| A3  | `teacherEmail` that matches no teacher → **400** `{ "error": "No teacher with email <email>" }` (invalid reference in the body, not a missing URL resource).                             | Confirmed 2026-12-14 |
+| A4  | Teacher already a form teacher → **409** `{ "error": "Teacher <email> is already the form teacher of another class" }`, enforced by the `classes_form_teacher_unique` index (race-safe). | Confirmed 2026-12-14 |
+| A5  | `level` + `name` is unique per class → **409** `{ "error": "Class <name> in <level> already exists" }` (`classes_level_name_unique`).                                                    | Confirmed 2026-12-14 |
+| A6  | `contactNumber` is an 8-digit Singapore number starting with 6, 8 or 9 (`^[689]\d{7}$`); otherwise **400**.                                                                              | Confirmed 2026-12-14 |
+| A7  | `subject` is free text (trimmed, 1–100 chars). `level` must be one of `Primary 1` … `Primary 6`; otherwise **400**.                                                                      | Confirmed 2026-12-14 |
+| A8  | Lists are ordered by insertion (id) order, oldest first, and unpaginated (spec shape has no paging metadata).                                                                            | Confirmed 2026-12-14 |
+| A9  | Unknown body fields are ignored (stripped).                                                                                                                                              | Confirmed 2026-12-14 |
+| A10 | Missing/wrong `Content-Type` on POST → **400** `{ "error": "Content-Type must be application/json" }`.                                                                                   | Confirmed 2026-12-14 |
+| A11 | `POST /api/classes` → **201** with the created class `{ level, name, formTeacher: { name } }` (same shape as a list item).                                                               | Confirmed 2026-12-14 |
 
 ## Figma
 

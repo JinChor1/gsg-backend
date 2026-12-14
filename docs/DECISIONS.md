@@ -66,3 +66,11 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
 
 - **Date:** 2026-12-14 · **Status:** Provisional
 - **Decision:** `compression()` enabled for JSON responses. Remove if the hosting platform's proxy/CDN already compresses (saves CPU).
+
+## ADR-012: GitHub Actions CI, branch protection, Dependabot
+
+- **Date:** 2026-12-14 · **Status:** Accepted
+- **Context:** Next step after scaffolding: a public GitHub repo and an automated quality gate.
+- **Decision:** One `ci.yml` workflow (details in `docs/CI-CD.md`); protected `main` requiring a PR and green `ci`, `docker`; Dependabot weekly for npm and Actions. Actions on their current majors (checkout/setup-node/upload-artifact v7, Buildx v4, build-push v7), which run on Node 24.
+- **Alternatives:** Separate workflows per check (more parallel, slower overall for a small repo); required reviews (impossible for a solo developer).
+- **Consequences:** Every change runs the full check suite in about 1 minute. CD is deferred until hosting is chosen.

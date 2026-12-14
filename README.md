@@ -1,6 +1,8 @@
 # GSG School Admin — API
 
-Node.js + TypeScript REST API for administrators to register teachers and classes (GSG full-stack take-home). Frontend: `gsg-frontend`.
+[![CI](https://github.com/JinChor1/gsg-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/JinChor1/gsg-backend/actions/workflows/ci.yml)
+
+Node.js + TypeScript REST API for administrators to register teachers and classes (GSG full-stack take-home). Frontend: [gsg-frontend](https://github.com/JinChor1/gsg-frontend).
 
 > Status: project scaffold. Endpoints are listed in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -56,4 +58,5 @@ To be written (see roadmap).
 - [Decisions (ADRs)](docs/DECISIONS.md)
 - [Setup log & env vars](docs/SETUP.md)
 - [Roadmap, CI/CD & hosting plan](docs/ROADMAP.md)
+- [GitHub & CI/CD setup](docs/CI-CD.md)
 - Claude Code config: [.claude/](.claude/)

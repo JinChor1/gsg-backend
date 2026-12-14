@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: gsg
+          POSTGRES_PASSWORD: gsg
+          POSTGRES_DB: gsg
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U gsg -d gsg" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://gsg:gsg@localhost:5432/gsg
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Format
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Migrations apply cleanly
+        run: npm run db:migrate
+      - name: Unit tests
+        run: npm run test:coverage -- --ci
+      - name: Build
+        run: npm run build
+      - name: Smoke test compiled server
+        run: |
+          PORT=3000 NODE_ENV=production node dist/server.js &
+          for i in $(seq 1 20); do curl -fs localhost:3000/health/ready && break; sleep 1; done
+          curl -fs localhost:3000/health/ready
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/unknown)" = 404
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: gsg-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

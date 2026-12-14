@@ -1,0 +1,96 @@
+# Requirements (GSG Full Stack Take-Home)
+
+Source: `GSG Take Home Assignment.pdf`. This file is the working copy; the PDF wins on conflict.
+
+## Summary
+
+Administrators of a private education business track **teachers** and their **classes**. No login/access control required.
+
+## Hard constraints
+
+1. Public GitHub repo. 2. (Optional) hosted web app + API. 3. README with: local run instructions, assumptions, hosted links, (optional) API design suggestions.
+2. One language across FE and BE (**TypeScript**). 5. Node.js backend. 6. React frontend. 7. RDBMS recommended (**PostgreSQL**). 8. 3rd-party libs allowed. 9. Same user flows & input controls as Figma (not pixel-perfect). 10. (Optional) unit tests.
+   Assessed holistically: readability, **secure coding**, structure (modularity, testability). **API may be hit by automated tests — follow the spec exactly.** (Optional) Postman collection.
+
+## API contract
+
+### 1. Register a teacher — `POST /api/teachers`
+
+Headers `Content-Type: application/json` · Success **201**
+
+```json
+{
+  "name": "Mary",
+  "subject": "Mathematics",
+  "email": "teachermary@gmail.com",
+  "contactNumber": "68129414"
+}
+```
+
+### 2. List teachers — `GET /api/teachers`
+
+Success **200**
+
+```json
+{
+  "data": [
+    {
+      "name": "Mary",
+      "subject": "Mathematics",
+      "email": "teachermary@gmail.com",
+      "contactNumber": "68129414"
+    },
+    {
+      "name": "Ken",
+      "subject": "Mother Tongue Language",
+      "email": "teacherken@gmail.com",
+      "contactNumber": "61824191"
+    }
+  ]
+}
+```
+
+### 3. Add a class with a form teacher — `POST /api/classes`
+
+**A teacher can only be the form teacher of one class.** Headers `Content-Type: application/json` · Success **201**
+
+```json
+{ "level": "Primary 1", "name": "Class 1A", "teacherEmail": "teachermary@gmail.com" }
+```
+
+### 4. List classes — `GET /api/classes`
+
+Success **200**
+
+```json
+{
+  "data": [
+    { "level": "Primary 1", "name": "Class 1A", "formTeacher": { "name": "Mary" } },
+    { "level": "Primary 2", "name": "Class 2B", "formTeacher": { "name": "Ken" } }
+  ]
+}
+```
+
+### Errors (all endpoints)
+
+Appropriate HTTP status (e.g. 400) and JSON body: `{ "error": "Some meaningful error message" }`
+
+## Assumptions (to confirm/extend during implementation)
+
+| #   | Assumption                                                                                                              | Status              |
+| --- | ----------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| A1  | Teacher email is unique (case-insensitive; stored lower-cased). Duplicate → **409**.                                    | Draft               |
+| A2  | `POST` success bodies are not specified; plan: return the created resource in the same shape as the list item.          | Draft               |
+| A3  | `teacherEmail` that matches no teacher → **400** (invalid reference in body) rather than 404 (the URL resource exists). | Draft               |
+| A4  | Teacher already a form teacher → **409**.                                                                               | Draft               |
+| A5  | `level` + `name` combination is unique per class → **409** on duplicate.                                                | Draft               |
+| A6  | `contactNumber` is an 8-digit Singapore number (`^[689]\d{7}$`).                                                        | Draft — check Figma |
+| A7  | `subject` and `level` come from fixed lists shown in Figma selects; API validates against the same lists.               | Draft — check Figma |
+| A8  | Lists are ordered by creation time (oldest first) and unpaginated (spec shape has no paging metadata).                  | Draft               |
+| A9  | Unknown body fields are ignored (stripped).                                                                             | Draft               |
+| A10 | Wrong/missing `Content-Type` on POST → 400 `{ error }`.                                                                 | Draft               |
+
+## Figma
+
+File: https://www.figma.com/design/ZVe0i7n0tpldUTCrw2oRPo/GSG-%E2%80%93-SWE-Task-(Take-Home)
+See `gsg-frontend/docs/REQUIREMENTS.md` for screen node links.

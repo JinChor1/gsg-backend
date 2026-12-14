@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "rootDir": ".", "types": ["node", "jest"] },
+  "include": ["src", "drizzle.config.ts"],
+  "exclude": []
+}

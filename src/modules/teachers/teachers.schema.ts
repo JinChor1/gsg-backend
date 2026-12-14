@@ -42,3 +42,16 @@ export type Teacher = {
   email: string
   contactNumber: string
 }
+
+/**
+ * GET /api/teachers query. `available=true` lists only teachers who are not yet
+ * a form teacher; `false` or absent lists all. Unknown parameters are ignored.
+ */
+export const listTeachersQuery = z.object({
+  available: z
+    .enum(['true', 'false'], { error: 'Must be true or false' })
+    .optional()
+    .transform((value) => value === 'true'),
+})
+
+export type ListTeachersQuery = z.output<typeof listTeachersQuery>

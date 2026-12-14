@@ -294,9 +294,23 @@
         "tags": ["Teachers"],
         "operationId": "listTeachers",
         "summary": "List teachers",
+        "description": "All teachers, or with `available=true` only those who are not yet the form teacher of a class (for choosing a form teacher). Other query parameters are ignored.",
+        "parameters": [
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "description": "`true`: only teachers who are not the form teacher of any class. `false` or omitted: all teachers. Exactly `true` or `false` (lower case, given once); anything else returns 400.",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "example": "true"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "All teachers, oldest first (unpaginated).",
+            "description": "Teachers, oldest first (unpaginated). Items have the same shape with or without `available`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -322,6 +336,19 @@
                       ]
                     }
                   },
+                  "available": {
+                    "summary": "`?available=true` while Mary is the form teacher of Class 1A",
+                    "value": {
+                      "data": [
+                        {
+                          "name": "Ken",
+                          "subject": "Mother Tongue Language",
+                          "email": "teacherken@gmail.com",
+                          "contactNumber": "61824191"
+                        }
+                      ]
+                    }
+                  },
                   "empty": {
                     "summary": "No teachers yet",
                     "value": {
@@ -334,6 +361,24 @@
           },
           "304": {
             "description": "Not Modified: `If-None-Match` matches the current strong `ETag`."
+          },
+          "400": {
+            "description": "Invalid query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalidAvailable": {
+                    "summary": "`available` is not `true` or `false`",
+                    "value": {
+                      "error": "available: Must be true or false"
+                    }
+                  }
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -858,7 +903,7 @@
         },
         "required": ["data"],
         "additionalProperties": false,
-        "description": "All teachers, oldest first (unpaginated).",
+        "description": "Teachers, oldest first (unpaginated): all of them, or only those who are not yet a form teacher with `available=true`.",
         "examples": [
           {
             "data": [

@@ -10,10 +10,11 @@ import {
   SG_CONTACT_NUMBER,
   SUBJECTS,
   createTeacherBody,
+  listTeachersQuery,
 } from '../modules/teachers/teachers.schema.js'
 import { createFakeDb, pgDriverError } from '../test/fake-db.js'
 import { buildTestApp } from '../test/test-app.js'
-import { buildOpenApiDocument, CLASS_1A, CLASS_2B, KEN, MARY } from './openapi.js'
+import { AVAILABLE_ERROR, buildOpenApiDocument, CLASS_1A, CLASS_2B, KEN, MARY } from './openapi.js'
 
 type Json = Record<string, unknown>
 
@@ -252,6 +253,22 @@ describe('OpenAPI document — schemas reflect the Zod rules', () => {
     expect(schema('Error')).toMatchObject({ required: ['error'], additionalProperties: false })
   })
 
+  it('GET /api/teachers documents the optional available query parameter', () => {
+    expect(operation('/api/teachers', 'get').parameters).toEqual([
+      expect.objectContaining({
+        name: 'available',
+        in: 'query',
+        required: false,
+        schema: { type: 'string', enum: ['true', 'false'] },
+        example: 'true',
+      }),
+    ])
+    expect(listTeachersQuery.parse({ available: 'true' })).toEqual({ available: true })
+    expect(operations.filter((o) => o.op.parameters).map((o) => o.op.operationId)).toEqual([
+      'listTeachers',
+    ])
+  })
+
   it('component examples are the PDF data and valid request bodies', () => {
     expect(schema('CreateTeacherRequest').examples).toEqual([MARY])
     expect(createTeacherBody.parse(MARY)).toEqual(MARY)
@@ -373,6 +390,30 @@ describe('OpenAPI document — contract against the app', () => {
       expect({ status: res.status, body: res.body as unknown }).toEqual(
         responseExample(route, 'get', 'internalError'),
       )
+    })
+  })
+
+  describe('GET /api/teachers?available', () => {
+    it('available example equals the real response (Mary is form teacher of Class 1A)', async () => {
+      const fake = createFakeDb(
+        [MARY, KEN],
+        [{ level: 'Primary 1', name: 'Class 1A', teacherEmail: MARY.email }],
+      )
+      const res = await request(buildTestApp({ db: fake.db }).app).get(
+        '/api/teachers?available=true',
+      )
+      expect({ status: res.status, body: res.body as unknown }).toEqual(
+        responseExample('/api/teachers', 'get', 'available'),
+      )
+    })
+
+    it('invalidAvailable → its documented response', async () => {
+      const res = await request(buildTestApp({ db: createFakeDb().db }).app).get(
+        '/api/teachers?available=yes',
+      )
+      const expected = responseExample('/api/teachers', 'get', 'invalidAvailable')
+      expect(expected.body).toEqual({ error: AVAILABLE_ERROR })
+      expect({ status: res.status, body: res.body as unknown }).toEqual(expected)
     })
   })
 

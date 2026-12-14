@@ -83,15 +83,16 @@ describe('parseSeedArgs', () => {
 describe('clearListCaches', () => {
   const logger = () => ({ warn: jest.fn() })
 
-  it('deletes both list cache keys', async () => {
+  it('deletes every list cache key', async () => {
     const redis = createFakeRedis()
     redis.store.set('teachers:list', '{"data":[]}')
+    redis.store.set('teachers:available', '{"data":[]}')
     redis.store.set('classes:list', '{"data":[]}')
     redis.store.set('other', 'kept')
     const log = logger()
     await expect(clearListCaches(redis as never, log)).resolves.toBe(true)
-    expect(SEED_CACHE_KEYS).toEqual(['teachers:list', 'classes:list'])
-    expect(redis.del).toHaveBeenCalledWith('teachers:list', 'classes:list')
+    expect(SEED_CACHE_KEYS).toEqual(['teachers:list', 'teachers:available', 'classes:list'])
+    expect(redis.del).toHaveBeenCalledWith('teachers:list', 'teachers:available', 'classes:list')
     expect([...redis.store.keys()]).toEqual(['other'])
     expect(log.warn).not.toHaveBeenCalled()
   })

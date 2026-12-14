@@ -8,6 +8,7 @@ import type { TeachersRepository } from './teachers.repository.js'
 import type { CreateTeacherInput, Teacher } from './teachers.schema.js'
 import {
   createTeachersService,
+  TEACHERS_AVAILABLE_CACHE_KEY,
   TEACHERS_EMAIL_UNIQUE,
   TEACHERS_LIST_CACHE_KEY,
 } from './teachers.service.js'
@@ -30,6 +31,7 @@ const flush = () => new Promise((r) => setImmediate(r)) // let fire-and-forget c
 function setup() {
   const repo = {
     list: jest.fn<Promise<Teacher[]>, []>(async () => [mary]),
+    listAvailable: jest.fn<Promise<Teacher[]>, []>(async () => [john]),
     create: jest.fn<Promise<Teacher>, [Teacher]>(async (input) => ({ ...input })),
   }
   const redis = createFakeRedis()
@@ -83,6 +85,85 @@ describe('teachersService.listJson', () => {
     repo.list.mockRejectedValueOnce(boom)
     await expect(service.listJson()).rejects.toBe(boom)
   })
+
+  it('available: false is the full list under teachers:list', async () => {
+    const { repo, redis, service } = setup()
+    await expect(service.listJson({ available: false })).resolves.toBe(
+      JSON.stringify({ data: [mary] }),
+    )
+    await flush()
+    expect(repo.list).toHaveBeenCalledTimes(1)
+    expect(repo.listAvailable).not.toHaveBeenCalled()
+    expect([...redis.store.keys()]).toEqual([TEACHERS_LIST_CACHE_KEY])
+  })
+})
+
+describe('teachersService.listJson({ available: true })', () => {
+  it('loads available teachers and caches them under their own key, teachers:available', async () => {
+    const { repo, redis, service } = setup()
+    const body = await service.listJson({ available: true })
+    expect(body).toBe(JSON.stringify({ data: [john] }))
+    await flush()
+    expect(TEACHERS_AVAILABLE_CACHE_KEY).toBe('teachers:available')
+    expect(repo.listAvailable).toHaveBeenCalledTimes(1)
+    expect(repo.list).not.toHaveBeenCalled()
+    expect([...redis.store.keys()]).toEqual([TEACHERS_AVAILABLE_CACHE_KEY])
+    expect(redis.store.get(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(body)
+  })
+
+  it('serves a hit as-is without hitting the repository', async () => {
+    const { repo, redis, service } = setup()
+    const stored = '{"data":[{"name":"Cached"}]}'
+    redis.store.set(TEACHERS_AVAILABLE_CACHE_KEY, stored)
+    await expect(service.listJson({ available: true })).resolves.toBe(stored)
+    expect(repo.listAvailable).not.toHaveBeenCalled()
+  })
+
+  it('keeps the two variants apart: a cached full list never answers an available request', async () => {
+    const { repo, service } = setup()
+    await service.listJson()
+    await flush()
+    await expect(service.listJson({ available: true })).resolves.toBe(
+      JSON.stringify({ data: [john] }),
+    )
+    await flush()
+    await expect(service.listJson()).resolves.toBe(JSON.stringify({ data: [mary] }))
+    expect(repo.list).toHaveBeenCalledTimes(1)
+    expect(repo.listAvailable).toHaveBeenCalledTimes(1)
+  })
+
+  it('collapses concurrent misses into one query (single-flight)', async () => {
+    const { repo, service } = setup()
+    const bodies = await Promise.all([
+      service.listJson({ available: true }),
+      service.listJson({ available: true }),
+      service.listJson({ available: true }),
+    ])
+    expect(new Set(bodies).size).toBe(1)
+    expect(repo.listAvailable).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not re-cache a list loaded before a concurrent create (generation guard)', async () => {
+    const { repo, redis, service } = setup()
+    let release!: (rows: Teacher[]) => void
+    repo.listAvailable.mockImplementationOnce(
+      () => new Promise<Teacher[]>((resolve) => (release = resolve)),
+    )
+    const stale = service.listJson({ available: true })
+    await flush()
+    await service.create(john) // invalidates while the load is in flight
+    release([mary])
+    await expect(stale).resolves.toBe(JSON.stringify({ data: [mary] }))
+    await flush()
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(false)
+  })
+
+  it('propagates repository errors', async () => {
+    const { repo, service } = setup()
+    const boom = new Error('db down')
+    repo.listAvailable.mockRejectedValueOnce(boom)
+    await expect(service.listJson({ available: true })).rejects.toBe(boom)
+  })
 })
 
 describe('teachersService.create', () => {
@@ -92,15 +173,23 @@ describe('teachersService.create', () => {
     expect(repo.create).toHaveBeenCalledWith(john)
   })
 
-  it('invalidates the list cache so the next list reloads', async () => {
+  it('invalidates both teacher list caches in one DEL so the next lists reload', async () => {
     const { repo, redis, service } = setup()
     await service.listJson()
+    await service.listJson({ available: true })
     await flush()
     expect(redis.store.has(TEACHERS_LIST_CACHE_KEY)).toBe(true)
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(true)
 
     await service.create(john)
-    expect(redis.del).toHaveBeenCalledWith(TEACHERS_LIST_CACHE_KEY)
+    expect(redis.del).toHaveBeenCalledTimes(1)
+    expect(redis.del).toHaveBeenCalledWith(TEACHERS_LIST_CACHE_KEY, TEACHERS_AVAILABLE_CACHE_KEY)
     expect(redis.store.has(TEACHERS_LIST_CACHE_KEY)).toBe(false)
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(false)
+
+    repo.listAvailable.mockResolvedValueOnce([john])
+    await service.listJson({ available: true })
+    expect(repo.listAvailable).toHaveBeenCalledTimes(2)
 
     repo.list.mockResolvedValueOnce([mary, john])
     await expect(service.listJson()).resolves.toBe(JSON.stringify({ data: [mary, john] }))

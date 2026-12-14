@@ -8,3 +8,15 @@ export function validateBody<S extends z.ZodType>(schema: S): RequestHandler {
     next()
   }
 }
+
+/**
+ * Parse req.query with a Zod schema into `res.locals.query` (Express 5's
+ * `req.query` is a read-only getter). On failure the ZodError goes to the
+ * error handler, so the client gets 400 `{ "error": "<param>: <message>" }`.
+ */
+export function validateQuery<S extends z.ZodType>(schema: S): RequestHandler {
+  return (req, res, next) => {
+    res.locals.query = schema.parse(req.query)
+    next()
+  }
+}

@@ -9,6 +9,10 @@ import {
   pgNotNullViolation,
 } from '../../test/fake-db.js'
 import { createFakeRedis } from '../../test/test-app.js'
+import {
+  TEACHERS_AVAILABLE_CACHE_KEY,
+  TEACHERS_LIST_CACHE_KEY,
+} from '../teachers/teachers.service.js'
 import type { ClassesRepository } from './classes.repository.js'
 import type { CreateClassInput, SchoolClass } from './classes.schema.js'
 import {
@@ -87,13 +91,19 @@ describe('classesService.listJson', () => {
 })
 
 describe('classesService.create', () => {
-  it('returns the created class and invalidates the cached list', async () => {
+  it('returns the created class and invalidates the class list and available teachers in one DEL', async () => {
     const { repo, redis, service } = setup()
     redis.store.set(CLASSES_LIST_CACHE_KEY, '{"data":[]}')
+    redis.store.set(TEACHERS_AVAILABLE_CACHE_KEY, '{"data":[]}')
+    redis.store.set(TEACHERS_LIST_CACHE_KEY, '{"data":[]}')
     await expect(service.create(input)).resolves.toEqual(created)
     expect(repo.create).toHaveBeenCalledWith(input)
-    expect(redis.del).toHaveBeenCalledWith(CLASSES_LIST_CACHE_KEY)
+    expect(redis.del).toHaveBeenCalledTimes(1)
+    expect(redis.del).toHaveBeenCalledWith(CLASSES_LIST_CACHE_KEY, TEACHERS_AVAILABLE_CACHE_KEY)
     expect(redis.store.has(CLASSES_LIST_CACHE_KEY)).toBe(false)
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(false)
+    // The full teacher list doesn't change when a class is created.
+    expect(redis.store.has(TEACHERS_LIST_CACHE_KEY)).toBe(true)
   })
 
   const params = ['Primary 1', 'Class 1A', 'teachermary@gmail.com']

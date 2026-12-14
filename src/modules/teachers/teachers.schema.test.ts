@@ -1,4 +1,4 @@
-import { SUBJECTS, createTeacherBody } from './teachers.schema.js'
+import { SUBJECTS, createTeacherBody, listTeachersQuery } from './teachers.schema.js'
 
 const valid = {
   name: 'Mary',
@@ -246,4 +246,33 @@ describe('createTeacherBody — non-object bodies', () => {
       expect(firstIssue(body)).toBe('|Request body must be a JSON object')
     },
   )
+})
+
+describe('listTeachersQuery', () => {
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ['absent', {}, false],
+    ['available=true', { available: 'true' }, true],
+    ['available=false', { available: 'false' }, false],
+    ['unknown params are ignored', { foo: 'bar', page: '2' }, false],
+    ['unknown params next to available=true', { available: 'true', foo: 'bar' }, true],
+  ])('%s', (_label, query, available) => {
+    expect(listTeachersQuery.parse(query)).toEqual({ available })
+  })
+
+  it.each<[string, unknown]>([
+    ['empty string', ''],
+    ['upper case', 'TRUE'],
+    ['1', '1'],
+    ['yes', 'yes'],
+    ['padded', ' true'],
+    ['repeated parameter (array)', ['true', 'true']],
+    ['nested object', { x: 'true' }],
+  ])('rejects %s with "Must be true or false"', (_label, available) => {
+    const result = listTeachersQuery.safeParse({ available })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['available'],
+      message: 'Must be true or false',
+    })
+  })
 })

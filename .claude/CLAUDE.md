@@ -55,6 +55,12 @@ Imports use explicit `.js` extensions (NodeNext).
 - **Response shapes** must equal the spec (e.g. `GET /api/classes` → `{ data: [{ level, name, formTeacher: { name } }] }`). Don't add fields without updating `docs/REQUIREMENTS.md` assumptions.
 - Ask before adding a dependency. Record notable decisions in `docs/DECISIONS.md` (`record-decision` skill). Update the Postman collection in `docs/postman/` when endpoints change.
 
+## Git workflow
+
+- Never commit to `main` or `dev_main` directly. Branch from `dev_main` as `feat/…`, `fix/…` or `chore/…` (lowercase kebab-case) and open a PR into `dev_main`; squash-merge.
+- `hotfix/…` branches start from `main`, PR into `main`, then back-merge `main` → `dev_main`.
+- Releases: PR `dev_main` → `main` with a merge commit, then tag `vX.Y.Z` on `main` — the tag deploys to production. Only tag when the user asks. Details: `docs/CI-CD.md`.
+
 ## Agents & skills
 
 Agents in `.claude/agents/`: code-reviewer, express-api-specialist, unit-test-writer, database-specialist, security-reviewer, performance-optimizer.

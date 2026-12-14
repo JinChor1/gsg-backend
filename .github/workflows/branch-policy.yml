@@ -1,0 +1,36 @@
+name: Branch policy
+
+# Enforces the branching model (docs/CI-CD.md):
+#   feat/* fix/* chore/* hotfix/* -> dev_main   (daily work)
+#   dev_main or hotfix/*          -> main       (release; tags are cut on main only)
+#   main                          -> dev_main   (back-merge after a hotfix)
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  branch-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check source and target branch names
+        env:
+          # Passed via env (never inlined) because branch names are user-controlled.
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          echo "PR: $HEAD_REF -> $BASE_REF"
+          case "$BASE_REF" in
+            main)
+              [[ "$HEAD_REF" == "dev_main" || "$HEAD_REF" =~ ^hotfix/.+ ]] && exit 0
+              echo "::error::Only dev_main or hotfix/* may be merged into main (got '$HEAD_REF')."
+              exit 1 ;;
+            dev_main)
+              [[ "$HEAD_REF" =~ ^(feat|fix|chore|hotfix)/[a-z0-9._-]+$ || "$HEAD_REF" == "main" || "$HEAD_REF" =~ ^dependabot/ ]] && exit 0
+              echo "::error::Branch '$HEAD_REF' must be named feat/, fix/, chore/ or hotfix/ followed by lowercase-kebab-case."
+              exit 1 ;;
+            *)
+              echo "Target '$BASE_REF' is not a protected branch: no naming rule." ;;
+          esac

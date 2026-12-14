@@ -46,7 +46,7 @@ See [docs/REQUIREMENTS.md#assumptions](docs/REQUIREMENTS.md) (draft, confirmed d
 
 ## Hosted
 
-Not deployed yet — options in [docs/ROADMAP.md](docs/ROADMAP.md#hosting-plan-decide-later).
+Not deployed yet. Target: one Oracle Cloud Always Free VM, deployed by pushing a `vX.Y.Z` tag on `main` — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## API design suggestions
 
@@ -58,5 +58,6 @@ To be written (see roadmap).
 - [Decisions (ADRs)](docs/DECISIONS.md)
 - [Setup log & env vars](docs/SETUP.md)
 - [Roadmap, CI/CD & hosting plan](docs/ROADMAP.md)
-- [GitHub & CI/CD setup](docs/CI-CD.md)
+- [GitHub & CI/CD setup, branching, releases](docs/CI-CD.md)
+- [Deployment (Oracle Cloud VPS)](docs/DEPLOYMENT.md)
 - Claude Code config: [.claude/](.claude/)

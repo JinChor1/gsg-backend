@@ -18,7 +18,7 @@ All optional assignment items are in scope except hosting, which is planned belo
 - [ ] OpenAPI 3.1 document (`docs/openapi.yaml`) generated from Zod (`zod-openapi`) — optional extra
 - [ ] **Hosting** — see plan below (decision deferred)
 
-## Phase 3 — GitHub + CI/CD: CI done 2026-12-14 ([CI-CD.md](CI-CD.md)); CD waits for hosting
+## Phase 3 — GitHub + CI/CD: done 2026-12-14 ([CI-CD.md](CI-CD.md)); first deploy waits for the VM
 
 Repo: `gsg-backend` (public). Branch protection on `main` (PR + green checks).
 
@@ -35,7 +35,7 @@ Repo: `gsg-backend` (public). Branch protection on `main` (PR + green checks).
 Extras: Dependabot (npm + actions, weekly), CodeQL, `concurrency` to cancel superseded runs, PR template.
 `.github/workflows/deploy.yml` (on push to main after CI): run migrations against the hosted DB, then deploy — shape depends on the hosting choice.
 
-## Hosting plan (decide later)
+## Hosting plan (decided: Oracle Cloud Always Free VPS — see ADR and DEPLOYMENT.md; options below kept for reference)
 
 | Option                                       | API                         | Postgres                            | Redis                       | Cost                                  | Notes                                                              |
 | -------------------------------------------- | --------------------------- | ----------------------------------- | --------------------------- | ------------------------------------- | ------------------------------------------------------------------ |

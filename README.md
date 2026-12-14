@@ -108,8 +108,8 @@ The assignment leaves some rules open; these were confirmed with the project own
 
 - Teacher emails are unique, compared case-insensitively (trimmed and stored lower-cased); a duplicate gets `409`.
 - `contactNumber` is an 8-digit Singapore number starting with 6, 8 or 9.
-- `subject` is free text (1–100 characters); a class `level` must be one of `Primary 1` … `Primary 6`.
-- Names and subjects are trimmed and must contain visible characters (no control or invisible characters).
+- `subject` must be one of the 9 subjects in the Figma design (English Language, Mother Tongue Language, Mathematics, Science, Art, Music, Physical Education, Social Studies, Character and Citizenship Education); a class `level` must be one of `Primary 1` … `Primary 6`.
+- Names are trimmed and must contain visible characters (no control or invisible characters).
 - `POST` returns `201` with the created resource, in the same shape as a list item.
 - `POST /api/classes` with a `teacherEmail` that matches no teacher gets `400`; a teacher who is already a form teacher, or a duplicate level + name, gets `409`.
 - Unknown body fields are ignored; a missing or wrong `Content-Type` gets `400`.
@@ -131,7 +131,7 @@ The assignment fixes the four endpoints and their shapes, so this API implements
 6. **Report every validation problem at once.** Return all failing fields (`errors: [{ field, message }]`) instead of only the first, so a form can highlight everything in one round trip.
 7. **Complete the resources.** `GET /api/teachers/{email or id}`, `PATCH` and `DELETE` for teachers and classes, with `409` when deleting a teacher who is still a form teacher.
 8. **Use `422` for semantically invalid bodies.** `400` for malformed requests (bad JSON, wrong types) and `422` for well-formed but invalid data (unknown teacher, level outside the list) separates client bugs from user input errors.
-9. **Fixed lists as resources.** Expose levels (and subjects, if they become a fixed list) as `GET /api/levels`, so the frontend's dropdowns and the API's validation can't drift apart.
+9. **Fixed lists as resources.** Expose levels and subjects as `GET /api/levels` and `GET /api/subjects`, so the frontend's dropdowns and the API's validation can't drift apart.
 10. **Version and describe the API.** Prefix with `/api/v1` before the first breaking change, and publish the OpenAPI document ([docs/openapi.json](docs/openapi.json)) as the contract that clients and tests are generated from.
 11. **Explicit caching policy.** The list endpoints already answer `If-None-Match` with `304` (documented in the OpenAPI file). Adding `Cache-Control: no-cache` (always revalidate) makes that behaviour explicit to browsers and proxies instead of leaving it to their heuristics.
 

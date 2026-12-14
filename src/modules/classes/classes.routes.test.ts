@@ -12,7 +12,7 @@ const mary: Teacher = {
 }
 const john: Teacher = {
   name: 'John',
-  subject: 'English',
+  subject: 'English Language',
   email: 'john@example.com',
   contactNumber: '91234567',
 }

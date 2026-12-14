@@ -3,11 +3,28 @@ import { bodyObjectError, displayText, emailField, requiredString } from '../../
 
 export const SG_CONTACT_NUMBER = /^[689]\d{7}$/
 
+/** Accepted subjects, in display order (matches the frontend dropdown). */
+export const SUBJECTS = [
+  'English Language',
+  'Mother Tongue Language',
+  'Mathematics',
+  'Science',
+  'Art',
+  'Music',
+  'Physical Education',
+  'Social Studies',
+  'Character and Citizenship Education',
+] as const
+
+export type Subject = (typeof SUBJECTS)[number]
+
 /** POST /api/teachers body. Unknown keys are stripped (z.object default). */
 export const createTeacherBody = z.object(
   {
     name: displayText(),
-    subject: displayText(),
+    subject: requiredString()
+      .trim()
+      .pipe(z.enum(SUBJECTS, { error: `Must be one of ${SUBJECTS.join(', ')}` })),
     email: emailField(),
     contactNumber: requiredString()
       .trim()

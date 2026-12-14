@@ -9,7 +9,11 @@ import { z } from 'zod'
 import pkg from '../../package.json' with { type: 'json' }
 import { RATE_LIMIT_MESSAGE } from '../app.js'
 import { CLASS_LEVELS, createClassBody } from '../modules/classes/classes.schema.js'
-import { SG_CONTACT_NUMBER, createTeacherBody } from '../modules/teachers/teachers.schema.js'
+import {
+  SG_CONTACT_NUMBER,
+  SUBJECTS,
+  createTeacherBody,
+} from '../modules/teachers/teachers.schema.js'
 
 type Meta = { id?: string; description?: string; examples?: unknown[] }
 type JsonObject = Record<string, unknown>
@@ -40,7 +44,7 @@ const EMAIL_RULES =
 
 /**
  * `.pipe()` keywords that `io: 'input'` drops (it documents only the pipe's
- * input side): the `level` enum and the email format/pattern, which are
+ * input side): the `level`/`subject` enums and the email format/pattern, which are
  * checked after trimming/lower-casing.
  */
 const PIPE_OUTPUT_KEYWORDS = ['enum', 'format', 'pattern'] as const
@@ -63,7 +67,11 @@ function componentSchemas(): Record<string, JsonObject> {
     examples: [MARY],
   })
   component(teacherFields.name, { description: `Teacher's name. ${TEXT_RULES}` })
-  component(teacherFields.subject, { description: `Subject taught (free text). ${TEXT_RULES}` })
+  component(teacherFields.subject, {
+    description:
+      'Subject taught: one of the listed subjects (exact, case-sensitive match). ' +
+      'Surrounding whitespace is trimmed before validation.',
+  })
   component(teacherFields.email, {
     description: `${EMAIL_RULES} Unique across teachers (case-insensitive); a duplicate returns 409.`,
   })
@@ -95,7 +103,11 @@ function componentSchemas(): Record<string, JsonObject> {
   const teacher = component(
     z.strictObject({
       name: z.string(),
-      subject: z.string(),
+      subject: component(z.string(), {
+        description:
+          'Subject taught. New teachers always have one of the `CreateTeacherRequest` subjects; ' +
+          'rows stored before that list was enforced may hold other text.',
+      }),
       email: component(z.string(), { description: 'Lower-cased email address.' }),
       contactNumber: z.string().regex(SG_CONTACT_NUMBER),
     }),
@@ -212,6 +224,7 @@ const notModified = {
 /** The full OpenAPI 3.1 document as a plain JSON-serialisable object. */
 export function buildOpenApiDocument() {
   const levels = CLASS_LEVELS.join(', ')
+  const subjects = SUBJECTS.join(', ')
   const postErrors = {
     '413': responseRef('PayloadTooLarge'),
     '415': responseRef('UnsupportedMediaType'),
@@ -257,6 +270,10 @@ export function buildOpenApiDocument() {
                 summary: 'Email already registered (compared case-insensitively)',
                 value: { ...MARY, name: 'Mary Tan', email: 'TeacherMary@Gmail.com' },
               },
+              invalidSubject: {
+                summary: 'Subject is not one of the listed subjects',
+                value: { ...MARY, subject: 'Maths' },
+              },
               invalidEmail: { summary: 'Invalid email', value: { ...MARY, email: 'teachermary' } },
               invalidContactNumber: {
                 summary: 'Contact number is not an 8-digit SG number',
@@ -284,6 +301,7 @@ export function buildOpenApiDocument() {
               }),
             },
             '400': errorResponse(VALIDATION_400, {
+              invalidSubject: ['Unknown subject', `subject: Must be one of ${subjects}`],
               invalidEmail: ['Invalid email', 'email: Invalid email address'],
               invalidContactNumber: [
                 'Invalid contact number',

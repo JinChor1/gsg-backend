@@ -1,4 +1,4 @@
-import { createTeacherBody } from './teachers.schema.js'
+import { SUBJECTS, createTeacherBody } from './teachers.schema.js'
 
 const valid = {
   name: 'Mary',
@@ -16,6 +16,9 @@ function firstIssue(input: unknown) {
 }
 
 const CONTACT_MSG = 'Must be an 8-digit Singapore number starting with 6, 8 or 9'
+const SUBJECT_MSG =
+  'Must be one of English Language, Mother Tongue Language, Mathematics, Science, Art, Music, ' +
+  'Physical Education, Social Studies, Character and Citizenship Education'
 
 describe('createTeacherBody — valid input', () => {
   it('accepts the spec example unchanged', () => {
@@ -38,9 +41,33 @@ describe('createTeacherBody — valid input', () => {
     })
   })
 
+  it('lists the 9 subjects in display order', () => {
+    expect(SUBJECTS).toEqual([
+      'English Language',
+      'Mother Tongue Language',
+      'Mathematics',
+      'Science',
+      'Art',
+      'Music',
+      'Physical Education',
+      'Social Studies',
+      'Character and Citizenship Education',
+    ])
+  })
+
+  it.each(SUBJECTS)('accepts subject %p', (subject) => {
+    expect(createTeacherBody.parse({ ...valid, subject }).subject).toBe(subject)
+  })
+
+  it.each([
+    [' Science ', 'Science'],
+    ['\tCharacter and Citizenship Education\n', 'Character and Citizenship Education'],
+  ])('trims subject %p', (subject, expected) => {
+    expect(createTeacherBody.parse({ ...valid, subject }).subject).toBe(expected)
+  })
+
   it.each([
     ['name', 'a'.repeat(100)],
-    ['subject', 'a'.repeat(100)],
     ['email', `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(57)}.com`],
   ])('accepts %s at the maximum length', (field, value) => {
     expect(value.length).toBeLessThanOrEqual(field === 'email' ? 254 : 100)
@@ -75,22 +102,40 @@ describe('createTeacherBody — invalid fields', () => {
     expect(firstIssue({ ...valid, [field]: value })).toBe(`${field}|Must be a string`)
   })
 
-  it.each([
-    ['name', ''],
-    ['name', '   '],
-    ['subject', ''],
-    ['subject', ' \t '],
-  ])('%s = %p → Must not be empty', (field, value) => {
-    expect(firstIssue({ ...valid, [field]: value })).toBe(`${field}|Must not be empty`)
+  it.each(['', '   '])('name = %p → Must not be empty', (name) => {
+    expect(firstIssue({ ...valid, name })).toBe('name|Must not be empty')
+  })
+
+  it('name longer than 100 → max message', () => {
+    expect(firstIssue({ ...valid, name: 'a'.repeat(101) })).toBe(
+      'name|Must be at most 100 characters',
+    )
   })
 
   it.each([
-    ['name', 101],
-    ['subject', 101],
-  ])('%s longer than 100 → max message', (field, length) => {
-    expect(firstIssue({ ...valid, [field]: 'a'.repeat(length) })).toBe(
-      `${field}|Must be at most 100 characters`,
-    )
+    'mathematics',
+    'MATHEMATICS',
+    'English',
+    'Maths',
+    'Math',
+    'Mother Tongue',
+    'Chinese',
+    'PE',
+    'Physical  Education',
+    'Character & Citizenship Education',
+    'History',
+    'a',
+    'a'.repeat(101),
+    '',
+    ' \t ',
+    'Science\u200b',
+    'Sci\u0000ence',
+  ])('subject %p → one-of message', (subject) => {
+    expect(firstIssue({ ...valid, subject })).toBe(`subject|${SUBJECT_MSG}`)
+  })
+
+  it('subject one-of message matches the full list', () => {
+    expect(SUBJECT_MSG).toBe(`Must be one of ${SUBJECTS.join(', ')}`)
   })
 
   it('email longer than 254 → max message', () => {
@@ -135,7 +180,7 @@ describe('createTeacherBody — invalid fields', () => {
 
 const CONTROL_MSG = 'Must not contain control or invisible characters'
 
-describe('createTeacherBody — unicode handling (name/subject)', () => {
+describe('createTeacherBody — unicode handling (name)', () => {
   it.each([
     ['zero-width space only', '​'],
     ['zero-width space inside', 'Ma​ry'],
@@ -149,13 +194,12 @@ describe('createTeacherBody — unicode handling (name/subject)', () => {
     ['soft hyphen', 'Ma­ry'],
   ])('%s → control/invisible message', (_label, value) => {
     expect(firstIssue({ ...valid, name: value })).toBe(`name|${CONTROL_MSG}`)
-    expect(firstIssue({ ...valid, subject: value })).toBe(`subject|${CONTROL_MSG}`)
   })
 
   it('Hangul filler only → Must contain visible characters', () => {
     expect(firstIssue({ ...valid, name: '\u3164' })).toBe('name|Must contain visible characters')
-    expect(firstIssue({ ...valid, subject: '\u2800 \uFFA0' })).toBe(
-      'subject|Must contain visible characters',
+    expect(firstIssue({ ...valid, name: '\u2800 \uFFA0' })).toBe(
+      'name|Must contain visible characters',
     )
   })
 
@@ -169,9 +213,7 @@ describe('createTeacherBody — unicode handling (name/subject)', () => {
     ['combining accent', 'José', 'José'],
     ['Hangul jamo', '한', '한'],
   ])('NFC-normalises %s', (_label, input, expected) => {
-    const out = createTeacherBody.parse({ ...valid, name: input, subject: input })
-    expect(out.name).toBe(expected)
-    expect(out.subject).toBe(expected)
+    expect(createTeacherBody.parse({ ...valid, name: input }).name).toBe(expected)
   })
 
   it('applies the 100-character limit after NFC normalisation', () => {
@@ -189,10 +231,7 @@ describe('createTeacherBody — unicode handling (name/subject)', () => {
     'Nguyễn Văn An',
     "Mary-Jane O'Neil Jr.",
   ])('accepts %p', (name) => {
-    expect(createTeacherBody.parse({ ...valid, name, subject: name })).toMatchObject({
-      name,
-      subject: name,
-    })
+    expect(createTeacherBody.parse({ ...valid, name }).name).toBe(name)
   })
 })
 

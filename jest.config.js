@@ -18,7 +18,6 @@ export default {
     // Composition/wiring files: exercised by integration tests, not unit tests.
     '!src/server.ts',
     '!src/db/client.ts',
-    '!src/db/migrate.ts',
     '!src/lib/redis.ts',
     '!src/lib/logger.ts',
     '!src/test/**',

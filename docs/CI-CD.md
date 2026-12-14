@@ -35,17 +35,15 @@ Both `main` and `dev_main`:
 
 Tags `v*` are protected by a ruleset: they cannot be moved or deleted (admins can bypass). Fix a bad release by tagging the next patch version.
 
-## Release & deployment — `.github/workflows/release.yml`
+## Releases — `.github/workflows/release.yml`
 
-Trigger: pushing a tag `vX.Y.Z`. Steps: tag must be on `main` → full CI (`ci.yml` reused via `workflow_call`) → build **linux/amd64** image (same CPU type as the Google Cloud `e2-micro` VM), push to `ghcr.io/jinchor1/gsg-backend:<tag>` → deploy job in the `production` environment (only `v*` tags allowed) uploads the stack files and runs `/opt/gsg/deploy.sh api <tag>` over SSH (pull, migrate, restart, wait for healthcheck, automatic rollback) → smoke test `APP_URL/health/ready` → GitHub Release with generated notes.
+Trigger: pushing a tag `vX.Y.Z`. Steps: tag must point at a commit on `main` → full CI (`ci.yml` reused via `workflow_call`) → GitHub Release with generated notes. There is no deployment to a hosting provider (optional in the assignment, not pursued).
 
 ```bash
 # after merging the release PR into main
 git switch main && git pull
 git tag -a v1.2.0 -m "v1.2.0" && git push origin v1.2.0
 ```
-
-Server setup, secrets and operations: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Dependency updates — `.github/dependabot.yml`
 

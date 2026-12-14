@@ -59,7 +59,7 @@ Imports use explicit `.js` extensions (NodeNext).
 
 - Never commit to `main` or `dev_main` directly. Branch from `dev_main` as `feat/…`, `fix/…` or `chore/…` (lowercase kebab-case) and open a PR into `dev_main`; squash-merge.
 - `hotfix/…` branches start from `main`, PR into `main`, then back-merge `main` → `dev_main`.
-- Releases: PR `dev_main` → `main` with a merge commit, then tag `vX.Y.Z` on `main` — the tag deploys to production. Only tag when the user asks. Details: `docs/CI-CD.md`.
+- Releases: PR `dev_main` → `main` with a merge commit, then tag `vX.Y.Z` on `main` — the tag runs CI and creates a GitHub Release (no hosting). Only tag when the user asks. Details: `docs/CI-CD.md`.
 
 ## Agents & skills
 

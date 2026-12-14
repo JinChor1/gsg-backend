@@ -1,4 +1,8 @@
-# Local dev dependencies only. The API itself runs on the host with `npm run dev`.
+# Full stack: Postgres + Redis + the API (production image from ./Dockerfile).
+#   docker compose up -d --build --wait     everything on http://localhost:3000 (migrations run first)
+#   npm run db:up                           only postgres + redis, for `npm run dev` on the host
+#   docker compose run --rm api node dist/db/seed.cli.js [--reset]    sample data
+# Credentials below are for local use only; never reuse them anywhere else.
 services:
   postgres:
     image: postgres:17-alpine
@@ -23,6 +27,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    build: .
+    image: gsg-backend:local
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_URL: postgres://gsg:gsg@postgres:5432/gsg
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: http://localhost:5173
+    # Migrate, then `exec` so node is PID 1 and gets SIGTERM for graceful shutdown.
+    # Migrations are idempotent (journal in drizzle.__drizzle_migrations); a failure
+    # exits non-zero and `restart` retries. `docker compose run` replaces this command.
+    command: ['sh', '-c', 'node dist/db/migrate.js && exec node dist/server.js']
+    ports: ['3000:3000']
+    restart: unless-stopped
+    # Longer than the API's own 10 s forced-exit timer, so graceful shutdown finishes first.
+    stop_grace_period: 15s
+    healthcheck:
+      # busybox wget (alpine has no curl); non-2xx (503 = DB/Redis down) fails the check.
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1:3000/health/ready || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
 
 volumes:
   pgdata:

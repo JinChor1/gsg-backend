@@ -10,12 +10,13 @@ REST API for administrators to manage **teachers** and **classes**. The exact co
 
 ## Stack
 
-Node 22 · TypeScript 7 (strict, NodeNext ESM) · Express 5 · PostgreSQL 17 + Drizzle ORM (node-postgres pool) · Redis 7 (ioredis) · Zod 4 · pino/pino-http · helmet · cors · express-rate-limit (Redis store) · Jest 30 (SWC) + supertest · oxlint · Prettier · Docker Compose (local Postgres + Redis).
+Node 22 · TypeScript 7 (strict, NodeNext ESM) · Express 5 · PostgreSQL 17 + Drizzle ORM (node-postgres pool) · Redis 7 (ioredis) · Zod 4 · pino/pino-http · helmet · cors · express-rate-limit (Redis store) · Jest 30 (SWC) + supertest · oxlint · Prettier · Docker Compose (local Postgres + Redis, or the full stack incl. the API).
 
 ## Commands
 
 ```
-npm run db:up          # docker compose: postgres :5432, redis :6379
+npm run db:up          # docker compose: only postgres :5432, redis :6379 (for npm run dev)
+npm run docker:up      # full stack in Docker: postgres + redis + api (migrates on start)
 npm run db:migrate     # apply drizzle/ migrations
 npm run db:generate    # create a migration after editing src/db/schema.ts
 npm run dev            # tsx watch, http://localhost:3000 (reads .env)

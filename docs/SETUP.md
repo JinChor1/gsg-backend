@@ -42,6 +42,8 @@ Check: `curl localhost:3000/health/ready` → `{"status":"ok","db":true,"redis":
 | `test` / `test:watch` / `test:coverage`    | Jest (coverage ≥ 70%)                   |
 | `db:up` / `db:down`                        | docker compose                          |
 | `db:generate` / `db:migrate` / `db:studio` | drizzle-kit                             |
+| `db:seed` (`-- --reset`)                   | PDF sample data; adds missing rows only |
+| `test:postman`                             | newman runs the Postman collection      |
 
 ## Environment variables
 

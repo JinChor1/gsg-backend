@@ -7,12 +7,12 @@ All optional assignment items are in scope except hosting, which was decided aga
 - [x] `teachers` module: `POST /api/teachers` (201), `GET /api/teachers` (200, cached)
 - [x] `classes` module: `POST /api/classes` (201, one-form-class rule → 409), `GET /api/classes` (200, join, cached)
 - [x] Confirm assumptions A1–A11 in `docs/REQUIREMENTS.md` (confirmed with the owner 2026-12-14; Figma screen mapping still unchecked)
-- [ ] Seed script (`npm run db:seed`) with the sample data from the PDF
+- [x] Seed script (`npm run db:seed`, `-- --reset`) with the sample data from the PDF; run in CI
 
 ## Phase 2 — Optional items from the assignment
 
 - [x] **Unit tests** — schema, service, route tests (≥ 70%, aim 90% on modules) + DB integration tests (`*.int.test.ts`, run in CI against Postgres/Redis): ~99% statements
-- [ ] **Postman collection** — `docs/postman/gsg-api.postman_collection.json`: every request has tests (done); environment file still to add
+- [x] **Postman collection** — `docs/postman/gsg-api.postman_collection.json` + `gsg-local` environment; every request has tests; run in CI by newman
 - [ ] **API design suggestions** in README (e.g. return created resource + `Location` header, ids in responses, pagination `?page&limit` with `meta`, `PATCH/DELETE`, `GET /api/teachers?available=true` for the class form, OpenAPI spec, consistent error `code` field)
 - [ ] **README** — run instructions, assumptions (hosted links: not applicable)
 - [ ] OpenAPI 3.1 document (`docs/openapi.yaml`) generated from Zod (`zod-openapi`) — optional extra

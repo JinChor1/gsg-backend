@@ -53,6 +53,8 @@ jobs:
         run: npm run typecheck
       - name: Migrations apply cleanly
         run: npm run db:migrate
+      - name: Seed sample data (re-run + --reset)
+        run: npm run db:seed && npm run db:seed && npm run db:seed -- --reset
       - name: Tests (unit + integration against Postgres/Redis)
         run: npm run test:coverage -- --ci
       - name: Build
@@ -63,6 +65,10 @@ jobs:
           for i in $(seq 1 20); do curl -fs localhost:3000/health/ready && break; sleep 1; done
           curl -fs localhost:3000/health/ready
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/unknown)" = 404
+      # Contract tests against the compiled server started above (still running on :3000).
+      # ~20 /api requests, well under the production rate limit (RATE_LIMIT_MAX=300/min).
+      - name: Postman collection (newman)
+        run: npm run test:postman
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v7

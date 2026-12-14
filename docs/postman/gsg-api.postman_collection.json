@@ -1,16 +1,33 @@
 {
   "info": {
     "name": "GSG School Admin API",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "GSG School Admin API. Set `baseUrl` (default http://localhost:3000). Each request has tests; run the collection in order with the Collection Runner. Emails are made unique per run with {{$timestamp}}, so it can be re-run against the same database."
+    "description": "Contract tests for the GSG School Admin API (see docs/REQUIREMENTS.md, assumptions A1–A11).\n\nRun the whole collection in order (Collection Runner or `npm run test:postman`). `baseUrl` defaults to http://localhost:3000; the `gsg-local` environment sets the same value.\n\nEmails and class names include a per-run `runId`, so the collection can be re-run against a non-empty database. Every response is checked for an application/json Content-Type; error responses are checked for the exact `{ \"error\": \"...\" }` body.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Content-Type is application/json', () =>",
+          "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json\\b/),",
+          ");"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:3000"
     },
     {
-      "key": "lastEmail",
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "teacherEmail",
       "value": ""
     },
     {
@@ -24,128 +41,10 @@
   ],
   "item": [
     {
-      "name": "Teachers",
+      "name": "Health",
       "item": [
         {
-          "name": "Register teacher",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/teachers",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teachermary{{$timestamp}}@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test('returns the created teacher', () => pm.expect(body).to.have.all.keys('name', 'subject', 'email', 'contactNumber'));",
-                  "pm.test('email is lower-cased', () => pm.expect(body.email).to.eql(body.email.toLowerCase()));",
-                  "pm.collectionVariables.set('lastEmail', body.email);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Register teacher — duplicate email (409)",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/teachers",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"{{lastEmail}}\",\n  \"contactNumber\": \"68129414\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
-                  "pm.test('error message', () => pm.expect(pm.response.json()).to.eql({ error: `A teacher with email ${pm.collectionVariables.get('lastEmail')} already exists` }));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Register teacher — invalid contact number (400)",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/teachers",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teacherx{{$timestamp}}@gmail.com\",\n  \"contactNumber\": \"12345\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
-                  "pm.test('error names the field', () => pm.expect(pm.response.json().error).to.match(/^contactNumber: /));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Register teacher — text/plain Content-Type (400)",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/teachers",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teachermary@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
-                  "pm.test('error message', () => pm.expect(pm.response.json()).to.eql({ error: 'Content-Type must be application/json' }));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List teachers",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/teachers"
-          },
+          "name": "Liveness",
           "event": [
             {
               "listen": "test",
@@ -153,15 +52,357 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('data is an array of teachers', () => {",
-                  "  const { data } = pm.response.json();",
-                  "  pm.expect(data).to.be.an('array');",
-                  "  data.forEach((t) => pm.expect(t).to.have.all.keys('name', 'subject', 'email', 'contactNumber'));",
+                  "pm.test('body', () => pm.expect(pm.response.json()).to.eql({ status: 'ok' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health/live"
+          }
+        },
+        {
+          "name": "Readiness (Postgres + Redis)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('body', () => pm.expect(pm.response.json()).to.eql({ status: 'ok', db: true, redis: true }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health/ready"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Teachers",
+      "item": [
+        {
+          "name": "Register teacher",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Unique per run so the collection can be re-run against a non-empty database.",
+                  "pm.collectionVariables.set('runId', `${Date.now()}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`);",
+                  "pm.collectionVariables.set('teacherEmail', `teachermary${pm.collectionVariables.get('runId')}@gmail.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('returns the created teacher (trimmed, lower-cased email)', () => pm.expect(pm.response.json()).to.eql({ name: 'Mary', subject: 'Mathematics', email: pm.collectionVariables.get('teacherEmail'), contactNumber: '68129414' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "description": "Email is trimmed and lower-cased (A1). Response is the created teacher (A2).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"  TeacherMary{{runId}}@Gmail.com \",\n  \"contactNumber\": \"68129414\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — duplicate email, different case (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: `A teacher with email ${pm.collectionVariables.get('teacherEmail')} already exists` }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"TEACHERMARY{{runId}}@GMAIL.COM\",\n  \"contactNumber\": \"68129414\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — missing field (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'subject: Required' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"email\": \"missing{{runId}}@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — invalid email (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'email: Invalid email address' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"not-an-email\",\n  \"contactNumber\": \"68129414\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — invalid contact number (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'contactNumber: Must be an 8-digit Singapore number starting with 6, 8 or 9' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"badphone{{runId}}@gmail.com\",\n  \"contactNumber\": \"12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — malformed JSON (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'Malformed JSON body' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Mary\", ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — body is not an object (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'Request body must be a JSON object' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "[]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register teacher — text/plain Content-Type (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'Content-Type must be application/json' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "description": "A10: POST bodies must be sent as application/json.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"plain{{runId}}@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List teachers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('body is exactly { data: [...] }', () => {",
+                  "  pm.expect(body).to.have.all.keys('data');",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "});",
+                  "pm.test('every item is exactly { name, subject, email, contactNumber }', () =>",
+                  "  body.data.forEach((t) => pm.expect(t).to.have.all.keys('name', 'subject', 'email', 'contactNumber')),",
+                  ");",
+                  "pm.test('contains the registered teacher once', () => {",
+                  "  const matches = body.data.filter((t) => t.email === pm.collectionVariables.get('teacherEmail'));",
+                  "  pm.expect(matches).to.eql([{ name: 'Mary', subject: 'Mathematics', email: pm.collectionVariables.get('teacherEmail'), contactNumber: '68129414' }]);",
                   "});"
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers"
+          }
         }
       ]
     },
@@ -170,6 +411,27 @@
       "item": [
         {
           "name": "Register form teacher (setup)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Unique per run so the collection can be re-run against a non-empty database.",
+                  "pm.collectionVariables.set('runId', `${Date.now()}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`);",
+                  "pm.collectionVariables.set('classTeacherEmail', `teacherken${pm.collectionVariables.get('runId')}@gmail.com`);",
+                  "pm.collectionVariables.set('className', `Class ${pm.collectionVariables.get('runId')}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -181,30 +443,26 @@
             "url": "{{baseUrl}}/api/teachers",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ken\",\n  \"subject\": \"English\",\n  \"email\": \"teacherken{{$timestamp}}@gmail.com\",\n  \"contactNumber\": \"91234567\"\n}",
+              "raw": "{\n  \"name\": \"Ken\",\n  \"subject\": \"Mother Tongue Language\",\n  \"email\": \"teacherken{{runId}}@gmail.com\",\n  \"contactNumber\": \"91234567\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          },
+          }
+        },
+        {
+          "name": "Register second teacher (setup)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('classTeacherEmail', pm.response.json().email);",
-                  "pm.collectionVariables.set('className', 'Class ' + Date.now());"
-                ]
+                "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));"]
               }
             }
-          ]
-        },
-        {
-          "name": "Add class",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -213,17 +471,20 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/classes",
+            "url": "{{baseUrl}}/api/teachers",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"{{className}}\",\n  \"teacherEmail\": \"{{classTeacherEmail}}\"\n}",
+              "raw": "{\n  \"name\": \"Lee\",\n  \"subject\": \"Science\",\n  \"email\": \"teacherlee{{runId}}@gmail.com\",\n  \"contactNumber\": \"81234567\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          },
+          }
+        },
+        {
+          "name": "Add class",
           "event": [
             {
               "listen": "test",
@@ -235,10 +496,7 @@
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "Add class — teacher already a form teacher (409)",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -248,16 +506,20 @@
               }
             ],
             "url": "{{baseUrl}}/api/classes",
+            "description": "A11: response is the created class, same shape as a list item.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"level\": \"Primary 2\",\n  \"name\": \"{{className}}\",\n  \"teacherEmail\": \"{{classTeacherEmail}}\"\n}",
+              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"{{className}}\",\n  \"teacherEmail\": \"{{classTeacherEmail}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          },
+          }
+        },
+        {
+          "name": "Add class — teacher already a form teacher (409)",
           "event": [
             {
               "listen": "test",
@@ -265,14 +527,81 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
-                  "pm.test('error message', () => pm.expect(pm.response.json()).to.eql({ error: `Teacher ${pm.collectionVariables.get('classTeacherEmail')} is already the form teacher of another class` }));"
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: `Teacher ${pm.collectionVariables.get('classTeacherEmail')} is already the form teacher of another class` }));"
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes",
+            "description": "A4: different level and name, so only the one-class-per-form-teacher rule applies.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"level\": \"Primary 2\",\n  \"name\": \"Other {{className}}\",\n  \"teacherEmail\": \"{{classTeacherEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add class — duplicate level and name (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: `Class ${pm.collectionVariables.get('className')} in Primary 1 already exists` }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes",
+            "description": "A5: a different (free) teacher, so only the level + name rule applies.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"{{className}}\",\n  \"teacherEmail\": \"teacherlee{{runId}}@gmail.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         },
         {
           "name": "Add class — unknown teacher (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: `No teacher with email nobody${pm.collectionVariables.get('runId')}@example.com` }));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -282,31 +611,32 @@
               }
             ],
             "url": "{{baseUrl}}/api/classes",
+            "description": "A3: an unknown teacherEmail is invalid input, not a missing resource.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"Class 9Z\",\n  \"teacherEmail\": \"nobody{{$timestamp}}@example.com\"\n}",
+              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"Nobody {{className}}\",\n  \"teacherEmail\": \"nobody{{runId}}@example.com\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
-                  "pm.test('error message', () => pm.expect(pm.response.json().error).to.match(/^No teacher with email /));"
-                ]
-              }
-            }
-          ]
+          }
         },
         {
           "name": "Add class — invalid level (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'level: Must be one of Primary 1, Primary 2, Primary 3, Primary 4, Primary 5, Primary 6' }));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -318,14 +648,17 @@
             "url": "{{baseUrl}}/api/classes",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"level\": \"Primary 7\",\n  \"name\": \"Class 7A\",\n  \"teacherEmail\": \"{{classTeacherEmail}}\"\n}",
+              "raw": "{\n  \"level\": \"Primary 7\",\n  \"name\": \"Class 7A\",\n  \"teacherEmail\": \"teacherlee{{runId}}@gmail.com\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          },
+          }
+        },
+        {
+          "name": "Add class — missing teacherEmail (400)",
           "event": [
             {
               "listen": "test",
@@ -333,19 +666,67 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
-                  "pm.test('error message', () => pm.expect(pm.response.json()).to.eql({ error: 'level: Must be one of Primary 1, Primary 2, Primary 3, Primary 4, Primary 5, Primary 6' }));"
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'teacherEmail: Required' }));"
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"Class 1Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add class — text/plain Content-Type (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'Content-Type must be application/json' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"level\": \"Primary 1\",\n  \"name\": \"Class 1Z\",\n  \"teacherEmail\": \"teacherlee{{runId}}@gmail.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         },
         {
           "name": "List classes",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/classes"
-          },
           "event": [
             {
               "listen": "test",
@@ -353,22 +734,58 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "const { data } = pm.response.json();",
-                  "pm.test('list shape', () => data.forEach((c) => pm.expect(c).to.have.all.keys('level', 'name', 'formTeacher')));",
-                  "pm.test('contains the new class', () => pm.expect(data.some((c) => c.name === pm.collectionVariables.get('className'))).to.be.true);"
+                  "const body = pm.response.json();",
+                  "pm.test('body is exactly { data: [...] }', () => {",
+                  "  pm.expect(body).to.have.all.keys('data');",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "});",
+                  "pm.test('every item is exactly { level, name, formTeacher: { name } }', () =>",
+                  "  body.data.forEach((c) => {",
+                  "    pm.expect(c).to.have.all.keys('level', 'name', 'formTeacher');",
+                  "    pm.expect(c.formTeacher).to.have.all.keys('name');",
+                  "  }),",
+                  ");",
+                  "pm.test('contains the new class once (rejected classes were not created)', () => {",
+                  "  const runId = pm.collectionVariables.get('runId');",
+                  "  const matches = body.data.filter((c) => c.name.includes(runId));",
+                  "  pm.expect(matches).to.eql([{ level: 'Primary 1', name: pm.collectionVariables.get('className'), formTeacher: { name: 'Ken' } }]);",
+                  "});"
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classes"
+          }
         }
       ]
     },
     {
-      "name": "Health (ready)",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/health/ready"
-      }
+      "name": "Errors",
+      "item": [
+        {
+          "name": "Unknown route (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'Route not found' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/unknown"
+          }
+        }
+      ]
     }
   ]
 }

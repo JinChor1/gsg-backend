@@ -92,3 +92,44 @@ jobs:
           tags: gsg-backend:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Full stack from docker-compose.yml (image build, migrations, API, seed) as a user runs it.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start stack (build, migrate, wait for healthchecks)
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Health
+        run: curl -fsS localhost:3000/health/ready
+      - name: Create and list a teacher
+        run: |
+          code=$(curl -sS -o /tmp/post.json -w '%{http_code}' -X POST localhost:3000/api/teachers \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Compose","subject":"English Language","email":"compose.ci@example.com","contactNumber":"91234567"}')
+          cat /tmp/post.json; echo
+          test "$code" = 201
+          curl -fsS localhost:3000/api/teachers | tee /tmp/teachers.json; echo
+          grep -q '"email":"compose.ci@example.com"' /tmp/teachers.json
+      - name: Seed from the image and list classes
+        run: |
+          docker compose run --rm api node dist/db/seed.cli.js
+          curl -fsS localhost:3000/api/classes | tee /tmp/classes.json; echo
+          grep -q '"name":"Class 1A"' /tmp/classes.json
+      - name: Seed --reset
+        run: |
+          docker compose run --rm api node dist/db/seed.cli.js --reset
+          curl -fsS localhost:3000/api/teachers | tee /tmp/teachers.json; echo
+          ! grep -q 'compose.ci@example.com' /tmp/teachers.json
+      - name: Migrations are idempotent (restart re-runs them)
+        run: |
+          docker compose restart api
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS localhost:3000/health/ready
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -107,7 +107,9 @@ describeInt('teachers API (Postgres + Redis integration)', () => {
     for (let i = 0; i < 50 && (await redis.get(TEACHERS_LIST_CACHE_KEY)) === null; i++) {
       await new Promise((r) => setTimeout(r, 10))
     }
-    expect(JSON.parse((await redis.get(TEACHERS_LIST_CACHE_KEY)) ?? 'null')).toEqual([mary])
+    expect(JSON.parse((await redis.get(TEACHERS_LIST_CACHE_KEY)) ?? 'null')).toEqual({
+      data: [mary],
+    })
 
     await request(app).post('/api/teachers').send(john).expect(201)
     expect(await redis.get(TEACHERS_LIST_CACHE_KEY)).toBeNull()

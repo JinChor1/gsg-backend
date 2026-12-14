@@ -6,7 +6,11 @@ import request from 'supertest'
 import { RATE_LIMIT_MESSAGE } from '../app.js'
 import type { Database } from '../db/client.js'
 import { CLASS_LEVELS, createClassBody } from '../modules/classes/classes.schema.js'
-import { SG_CONTACT_NUMBER, createTeacherBody } from '../modules/teachers/teachers.schema.js'
+import {
+  SG_CONTACT_NUMBER,
+  SUBJECTS,
+  createTeacherBody,
+} from '../modules/teachers/teachers.schema.js'
 import { createFakeDb, pgDriverError } from '../test/fake-db.js'
 import { buildTestApp } from '../test/test-app.js'
 import { buildOpenApiDocument, CLASS_1A, CLASS_2B, KEN, MARY } from './openapi.js'
@@ -180,13 +184,15 @@ describe('OpenAPI document — schemas reflect the Zod rules', () => {
     const s = schema('CreateTeacherRequest')
     expect(s.required).toEqual(Object.keys(createTeacherBody.shape))
     expect(s).not.toHaveProperty('additionalProperties') // unknown keys are stripped, not rejected
-    for (const field of ['name', 'subject']) {
-      expect(prop('CreateTeacherRequest', field)).toMatchObject({
-        type: 'string',
-        minLength: 1,
-        maxLength: 100,
-      })
-    }
+    expect(prop('CreateTeacherRequest', 'name')).toMatchObject({
+      type: 'string',
+      minLength: 1,
+      maxLength: 100,
+    })
+    expect(prop('CreateTeacherRequest', 'subject')).toMatchObject({
+      type: 'string',
+      enum: [...SUBJECTS],
+    })
     expect(prop('CreateTeacherRequest', 'email')).toMatchObject({
       type: 'string',
       maxLength: 254,
@@ -218,6 +224,7 @@ describe('OpenAPI document — schemas reflect the Zod rules', () => {
     }
     expect(prop('CreateTeacherRequest', 'name').description).toMatch(/NFC/)
     expect(prop('CreateTeacherRequest', 'email').description).toMatch(/lower-cased/)
+    expect(prop('CreateTeacherRequest', 'subject').description).toMatch(/case-sensitive/)
   })
 
   it('response schemas are strict and match the contract shapes', () => {
@@ -230,6 +237,9 @@ describe('OpenAPI document — schemas reflect the Zod rules', () => {
       additionalProperties: false,
     })
     expect(prop('Class', 'level').enum).toEqual([...CLASS_LEVELS])
+    // Not an enum: rows stored before the subject list was enforced stay readable.
+    expect(prop('Teacher', 'subject')).toMatchObject({ type: 'string' })
+    expect(prop('Teacher', 'subject')).not.toHaveProperty('enum')
     expect(prop('Class', 'formTeacher')).toMatchObject({ required: ['name'] })
     expect(prop('TeacherList', 'data')).toEqual({
       type: 'array',
@@ -245,6 +255,7 @@ describe('OpenAPI document — schemas reflect the Zod rules', () => {
   it('component examples are the PDF data and valid request bodies', () => {
     expect(schema('CreateTeacherRequest').examples).toEqual([MARY])
     expect(createTeacherBody.parse(MARY)).toEqual(MARY)
+    expect(createTeacherBody.parse(KEN)).toEqual(KEN)
     const [classExample] = schema('CreateClassRequest').examples as unknown[]
     expect(createClassBody.parse(classExample)).toEqual(classExample)
     expect(schema('TeacherList').examples).toEqual([{ data: [MARY, KEN] }])

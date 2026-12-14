@@ -5,22 +5,22 @@ import { HttpError } from '../../lib/http-error.js'
 import { pgDriverError, pgUniqueViolation } from '../../test/fake-db.js'
 import { createFakeRedis } from '../../test/test-app.js'
 import type { TeachersRepository } from './teachers.repository.js'
-import type { Teacher } from './teachers.schema.js'
+import type { CreateTeacherInput, Teacher } from './teachers.schema.js'
 import {
   createTeachersService,
   TEACHERS_EMAIL_UNIQUE,
   TEACHERS_LIST_CACHE_KEY,
 } from './teachers.service.js'
 
-const mary: Teacher = {
+const mary: CreateTeacherInput = {
   name: 'Mary',
   subject: 'Mathematics',
   email: 'teachermary@gmail.com',
   contactNumber: '68129414',
 }
-const john: Teacher = {
+const john: CreateTeacherInput = {
   name: 'John',
-  subject: 'English',
+  subject: 'English Language',
   email: 'john@example.com',
   contactNumber: '91234567',
 }

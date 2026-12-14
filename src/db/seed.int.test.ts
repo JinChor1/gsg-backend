@@ -34,7 +34,7 @@ const pdfClasses = {
 }
 const john = {
   name: 'John',
-  subject: 'English',
+  subject: 'English Language',
   email: 'john@example.com',
   contactNumber: '91234567',
 }
@@ -129,7 +129,7 @@ describeInt('seed (Postgres + Redis integration)', () => {
         int.db,
         { reset: false },
         {
-          teachers: [pdfTeachers.data[0]!],
+          teachers: [{ ...pdfTeachers.data[0]!, subject: 'Mathematics' }],
           classes: [{ level: 'Primary 1', name: 'Class X', teacherEmail: 'nobody@example.com' }],
         },
       ),

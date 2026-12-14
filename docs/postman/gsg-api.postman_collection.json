@@ -203,6 +203,40 @@
           }
         },
         {
+          "name": "Register teacher — invalid subject (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'subject: Must be one of English Language, Mother Tongue Language, Mathematics, Science, Art, Music, Physical Education, Social Studies, Character and Citizenship Education' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Maths\",\n  \"email\": \"badsubject{{runId}}@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Register teacher — invalid email (400)",
           "event": [
             {

@@ -66,6 +66,15 @@
                     "contactNumber": "68129414"
                   }
                 },
+                "invalidSubject": {
+                  "summary": "Subject is not one of the listed subjects",
+                  "value": {
+                    "name": "Mary",
+                    "subject": "Maths",
+                    "email": "teachermary@gmail.com",
+                    "contactNumber": "68129414"
+                  }
+                },
                 "invalidEmail": {
                   "summary": "Invalid email",
                   "value": {
@@ -173,6 +182,12 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "invalidSubject": {
+                    "summary": "Unknown subject",
+                    "value": {
+                      "error": "subject: Must be one of English Language, Mother Tongue Language, Mathematics, Science, Art, Music, Physical Education, Social Studies, Character and Citizenship Education"
+                    }
+                  },
                   "invalidEmail": {
                     "summary": "Invalid email",
                     "value": {
@@ -688,18 +703,19 @@
             "description": "Teacher's name. Surrounding whitespace is trimmed and the text is NFC-normalised before validation, so the length limits and patterns apply to the normalised value: 1–100 characters, at least one visible character, and no control or invisible (zero-width, bidi) characters."
           },
           "subject": {
+            "description": "Subject taught: one of the listed subjects (exact, case-sensitive match). Surrounding whitespace is trimmed before validation.",
             "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "allOf": [
-              {
-                "pattern": "^[^\\p{Cc}\\p{Cf}]*$"
-              },
-              {
-                "pattern": "[^\\s\\u115F\\u1160\\u3164\\uFFA0\\u2800]"
-              }
-            ],
-            "description": "Subject taught (free text). Surrounding whitespace is trimmed and the text is NFC-normalised before validation, so the length limits and patterns apply to the normalised value: 1–100 characters, at least one visible character, and no control or invisible (zero-width, bidi) characters."
+            "enum": [
+              "English Language",
+              "Mother Tongue Language",
+              "Mathematics",
+              "Science",
+              "Art",
+              "Music",
+              "Physical Education",
+              "Social Studies",
+              "Character and Citizenship Education"
+            ]
           },
           "email": {
             "description": "Trimmed and lower-cased before validation and storage; must then be a valid email address of at most 254 characters. Unique across teachers (case-insensitive); a duplicate returns 409.",
@@ -772,7 +788,8 @@
             "type": "string"
           },
           "subject": {
-            "type": "string"
+            "type": "string",
+            "description": "Subject taught. New teachers always have one of the `CreateTeacherRequest` subjects; rows stored before that list was enforced may hold other text."
           },
           "email": {
             "type": "string",

@@ -12,12 +12,15 @@ const mary: Teacher = {
 }
 const john: Teacher = {
   name: 'John',
-  subject: 'English',
+  subject: 'English Language',
   email: 'john@example.com',
   contactNumber: '91234567',
 }
 
 const CONTACT_MSG = 'Must be an 8-digit Singapore number starting with 6, 8 or 9'
+const SUBJECT_MSG =
+  'Must be one of English Language, Mother Tongue Language, Mathematics, Science, Art, Music, ' +
+  'Physical Education, Social Studies, Character and Citizenship Education'
 const flush = () => new Promise((r) => setImmediate(r)) // let fire-and-forget cache writes settle
 
 function setup(initial: Teacher[] = []) {
@@ -71,8 +74,9 @@ describe('POST /api/teachers', () => {
     ['name too long', { name: 'a'.repeat(101) }, 'name: Must be at most 100 characters'],
     ['subject missing', { subject: undefined }, 'subject: Required'],
     ['subject not a string', { subject: ['Maths'] }, 'subject: Must be a string'],
-    ['subject blank', { subject: '' }, 'subject: Must not be empty'],
-    ['subject too long', { subject: 'a'.repeat(101) }, 'subject: Must be at most 100 characters'],
+    ['subject blank', { subject: '' }, `subject: ${SUBJECT_MSG}`],
+    ['subject not in the list', { subject: 'English' }, `subject: ${SUBJECT_MSG}`],
+    ['subject wrong case', { subject: 'mathematics' }, `subject: ${SUBJECT_MSG}`],
     ['email missing', { email: undefined }, 'email: Required'],
     ['email not a string', { email: true }, 'email: Must be a string'],
     ['email invalid', { email: 'nope' }, 'email: Invalid email address'],

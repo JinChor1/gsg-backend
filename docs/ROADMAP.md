@@ -18,7 +18,7 @@ All optional assignment items are in scope except hosting, which is planned belo
 - [ ] OpenAPI 3.1 document (`docs/openapi.yaml`) generated from Zod (`zod-openapi`) — optional extra
 - [ ] **Hosting** — see plan below (decision deferred)
 
-## Phase 3 — GitHub + CI/CD (next session)
+## Phase 3 — GitHub + CI/CD: CI done 2026-12-14 ([CI-CD.md](CI-CD.md)); CD waits for hosting
 
 Repo: `gsg-backend` (public). Branch protection on `main` (PR + green checks).
 

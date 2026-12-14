@@ -12,6 +12,7 @@ import type { Database } from './db/client.js'
 import type { Cache } from './lib/cache.js'
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js'
 import { healthRouter } from './modules/health/health.routes.js'
+import { teachersRouter } from './modules/teachers/teachers.routes.js'
 
 export type AppDeps = {
   env: Env
@@ -61,7 +62,8 @@ export function createApp(deps: AppDeps) {
       }),
     )
   }
-  // Feature routers mount here, e.g. api.use('/teachers', teachersRouter(deps))
+  // Feature routers mount here.
+  api.use('/teachers', teachersRouter(deps))
   app.use('/api', api)
 
   app.use(notFoundHandler)

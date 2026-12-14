@@ -75,20 +75,20 @@ Success **200**
 
 Appropriate HTTP status (e.g. 400) and JSON body: `{ "error": "Some meaningful error message" }`
 
-## Assumptions (to confirm/extend during implementation)
+## Assumptions
 
-| #   | Assumption                                                                                                              | Status              |
-| --- | ----------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| A1  | Teacher email is unique (case-insensitive; stored lower-cased). Duplicate → **409**.                                    | Draft               |
-| A2  | `POST` success bodies are not specified; plan: return the created resource in the same shape as the list item.          | Draft               |
-| A3  | `teacherEmail` that matches no teacher → **400** (invalid reference in body) rather than 404 (the URL resource exists). | Draft               |
-| A4  | Teacher already a form teacher → **409**.                                                                               | Draft               |
-| A5  | `level` + `name` combination is unique per class → **409** on duplicate.                                                | Draft               |
-| A6  | `contactNumber` is an 8-digit Singapore number (`^[689]\d{7}$`).                                                        | Draft — check Figma |
-| A7  | `subject` and `level` come from fixed lists shown in Figma selects; API validates against the same lists.               | Draft — check Figma |
-| A8  | Lists are ordered by creation time (oldest first) and unpaginated (spec shape has no paging metadata).                  | Draft               |
-| A9  | Unknown body fields are ignored (stripped).                                                                             | Draft               |
-| A10 | Wrong/missing `Content-Type` on POST → 400 `{ error }`.                                                                 | Draft               |
+| #   | Assumption                                                                                                                                                    | Status                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| A1  | Teacher email is unique (case-insensitive; trimmed and stored lower-cased). Duplicate → **409** `{ "error": "A teacher with email <email> already exists" }`. | Confirmed 2026-12-14           |
+| A2  | `POST /api/teachers` → **201** with the created teacher `{ name, subject, email, contactNumber }` (same shape as a list item).                                | Confirmed 2026-12-14           |
+| A3  | `teacherEmail` that matches no teacher → **400** (invalid reference in body) rather than 404 (the URL resource exists).                                       | Draft                          |
+| A4  | Teacher already a form teacher → **409**.                                                                                                                     | Draft                          |
+| A5  | `level` + `name` combination is unique per class → **409** on duplicate.                                                                                      | Draft                          |
+| A6  | `contactNumber` is an 8-digit Singapore number starting with 6, 8 or 9 (`^[689]\d{7}$`); otherwise **400**.                                                   | Confirmed 2026-12-14           |
+| A7  | `subject` is free text (trimmed, 1–100 chars) until the Figma select list is confirmed; `level` list still to check in Figma.                                 | Confirmed (subject); level TBC |
+| A8  | Lists are ordered by insertion (id) order, oldest first, and unpaginated (spec shape has no paging metadata).                                                 | Confirmed (teachers)           |
+| A9  | Unknown body fields are ignored (stripped).                                                                                                                   | Confirmed 2026-12-14           |
+| A10 | Missing/wrong `Content-Type` on POST → **400** `{ "error": "Content-Type must be application/json" }`.                                                        | Confirmed 2026-12-14           |
 
 ## Figma
 

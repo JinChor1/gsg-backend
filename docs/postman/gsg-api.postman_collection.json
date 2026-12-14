@@ -2,28 +2,171 @@
   "info": {
     "name": "GSG School Admin API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Skeleton — tests per request to be added with the endpoints (see docs/ROADMAP.md)."
+    "description": "GSG School Admin API. Set `baseUrl` (default http://localhost:3000). Each request has tests; run the collection in order with the Collection Runner. Emails are made unique per run with {{$timestamp}}, so it can be re-run against the same database."
   },
-  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "lastEmail",
+      "value": ""
+    }
+  ],
   "item": [
     {
-      "name": "Register teacher",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/teachers",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teachermary@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}"
+      "name": "Teachers",
+      "item": [
+        {
+          "name": "Register teacher",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/teachers",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teachermary{{$timestamp}}@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns the created teacher', () => pm.expect(body).to.have.all.keys('name', 'subject', 'email', 'contactNumber'));",
+                  "pm.test('email is lower-cased', () => pm.expect(body.email).to.eql(body.email.toLowerCase()));",
+                  "pm.collectionVariables.set('lastEmail', body.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register teacher — duplicate email (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/teachers",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"{{lastEmail}}\",\n  \"contactNumber\": \"68129414\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('error message', () => pm.expect(pm.response.json()).to.eql({ error: `A teacher with email ${pm.collectionVariables.get('lastEmail')} already exists` }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register teacher — invalid contact number (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/teachers",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teacherx{{$timestamp}}@gmail.com\",\n  \"contactNumber\": \"12345\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error names the field', () => pm.expect(pm.response.json().error).to.match(/^contactNumber: /));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register teacher — text/plain Content-Type (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/teachers",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mary\",\n  \"subject\": \"Mathematics\",\n  \"email\": \"teachermary@gmail.com\",\n  \"contactNumber\": \"68129414\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error message', () => pm.expect(pm.response.json()).to.eql({ error: 'Content-Type must be application/json' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List teachers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/teachers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('data is an array of teachers', () => {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  data.forEach((t) => pm.expect(t).to.have.all.keys('name', 'subject', 'email', 'contactNumber'));",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
-      }
+      ]
     },
-    { "name": "List teachers", "request": { "method": "GET", "url": "{{baseUrl}}/api/teachers" } },
     {
       "name": "Add class",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/classes",
         "body": {
           "mode": "raw",
@@ -31,7 +174,19 @@
         }
       }
     },
-    { "name": "List classes", "request": { "method": "GET", "url": "{{baseUrl}}/api/classes" } },
-    { "name": "Health (ready)", "request": { "method": "GET", "url": "{{baseUrl}}/health/ready" } }
+    {
+      "name": "List classes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/classes"
+      }
+    },
+    {
+      "name": "Health (ready)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health/ready"
+      }
+    }
   ]
 }

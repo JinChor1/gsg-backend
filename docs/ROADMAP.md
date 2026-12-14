@@ -4,7 +4,7 @@ All optional assignment items are in scope except hosting, which was decided aga
 
 ## Phase 1 — Core API (next)
 
-- [ ] `teachers` module: `POST /api/teachers` (201), `GET /api/teachers` (200, cached)
+- [x] `teachers` module: `POST /api/teachers` (201), `GET /api/teachers` (200, cached)
 - [ ] `classes` module: `POST /api/classes` (201, one-form-class rule → 409), `GET /api/classes` (200, join, cached)
 - [ ] Confirm assumptions A1–A10 in `docs/REQUIREMENTS.md` against Figma
 - [ ] Seed script (`npm run db:seed`) with the sample data from the PDF

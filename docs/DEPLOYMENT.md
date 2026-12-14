@@ -1,11 +1,11 @@
-# Deployment — Oracle Cloud Always Free VPS
+# Deployment — Google Cloud free tier VM
 
-The whole stack (Postgres, Redis, Express API, React web, Caddy for HTTPS) runs on **one Oracle Cloud Always Free VM** with Docker Compose. Releases are deployed by GitHub Actions when a `vX.Y.Z` tag is pushed on `main`.
+The whole stack (Postgres, Redis, Express API, React web, Caddy for HTTPS) runs on **one Google Cloud `e2-micro` VM** (free tier) with Docker Compose. Releases are deployed by GitHub Actions when a `vX.Y.Z` tag is pushed on `main`.
 
 ```
                    Internet (80/443)
                           │
-                 ┌────────▼────────┐  Oracle VM (Ubuntu 24.04, arm64) — /opt/gsg
+                 ┌────────▼────────┐  e2-micro VM (Ubuntu 24.04, x86_64, 1 GB RAM + 2 GB swap) — /opt/gsg
                  │      Caddy      │  automatic HTTPS, zstd/gzip, security headers
                  └───┬─────────┬───┘
             /api/*, /health/*   everything else
@@ -13,95 +13,101 @@ The whole stack (Postgres, Redis, Express API, React web, Caddy for HTTPS) runs 
                  │  api  │ │  web  │  ghcr.io/jinchor1/gsg-backend:<tag> / gsg-frontend:<tag>
                  └─┬───┬─┘ └───────┘
           ┌────────▼┐ ┌▼──────┐
-          │postgres │ │ redis │     private network only, never exposed
+          │postgres │ │ redis │     private Docker network only, never exposed
           └─────────┘ └───────┘
 ```
 
-Files (in this repo, `deploy/`): `docker-compose.prod.yml`, `Caddyfile`, `deploy.sh` (server-side deploy with rollback), `backup.sh` (nightly `pg_dump`, 14 days), `bootstrap.sh` (one-time server setup), `.env.example`.
+Files (this repo, `deploy/`): `docker-compose.prod.yml` (memory-limited for 1 GB), `Caddyfile`, `deploy.sh` (server-side deploy with rollback), `backup.sh` (nightly `pg_dump`, 14 days), `bootstrap.sh` (one-time server setup), `.env.example`.
+
+## Free tier: what is free and what is not
+
+Google's always-free tier gives, per billing account per month: **one `e2-micro` VM** in `us-west1` (Oregon), `us-central1` (Iowa) or `us-east1` (South Carolina), **30 GB standard persistent disk**, and **1 GB outbound traffic** from North America.
+
+Ways to get billed by accident:
+
+| Trap                                      | Avoid it by                                                                                                                                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Region outside the three above            | Use **`us-west1`** (closest to Singapore)                                                                                                                                                 |
+| Disk type "Balanced" (the default) or SSD | Choose **Standard persistent disk**                                                                                                                                                       |
+| A second VM, or a bigger machine type     | Exactly one `e2-micro`                                                                                                                                                                    |
+| External IPv4 address                     | Sources disagree on whether it's free; some report about US$3.65/month. Check **Billing → Reports** after 2–3 days (see step 8). New accounts' US$300 trial credit covers it for 90 days. |
+| Outbound traffic above 1 GB/month         | Fine for this app; the budget alert will warn you                                                                                                                                         |
+
+Latency: the VM is in the US, so pages served to Singapore take ~170–200 ms per round trip. Long cache headers and the small bundle help.
 
 ## What you need to provide
 
-| Item                                                              | Where it goes                                                      | Share with Claude?              |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------- |
-| Oracle Cloud account + VM (steps 1–3)                             | Oracle                                                             | —                               |
-| VM **public IP**                                                  | DNS / `DEPLOY_HOST` secret                                         | Yes, fine to share              |
-| **Domain** to use (your own, or free `<ip-with-dashes>.sslip.io`) | `APP_URL` variable, bootstrap arg                                  | Yes                             |
-| Deploy SSH **private key**                                        | GitHub secret `DEPLOY_SSH_KEY`                                     | **No — never paste it in chat** |
-| Server host key (`known_hosts` line)                              | GitHub secret `DEPLOY_KNOWN_HOSTS`                                 | Not needed                      |
-| Database/Redis passwords                                          | Generated on the server by `bootstrap.sh`, stay in `/opt/gsg/.env` | **No**                          |
+| Item                                                       | Where it goes                                                      | Share with Claude?              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------- |
+| Google Cloud account + VM (steps 1–3)                      | Google Cloud                                                       | —                               |
+| VM **external IP**                                         | DNS / `DEPLOY_HOST` secret                                         | Yes, fine to share              |
+| **Domain** (your own, or free `<ip-with-dashes>.sslip.io`) | bootstrap argument, `APP_URL` variable                             | Yes                             |
+| Deploy SSH **private key**                                 | GitHub secret `DEPLOY_SSH_KEY`                                     | **No — never paste it in chat** |
+| Server host key (`known_hosts` line)                       | GitHub secret `DEPLOY_KNOWN_HOSTS`                                 | Not needed                      |
+| Database/Redis passwords                                   | Generated on the server by `bootstrap.sh`, stay in `/opt/gsg/.env` | **No**                          |
 
-You set the secrets yourself with `gh secret set` (step 6), so no secret ever passes through chat.
+You set the secrets yourself with `gh secret set` (step 6), so no secret passes through chat.
 
-## 1. Create the Oracle Cloud account
+## 1. Create the account and a budget alert
 
-1. Sign up at <https://www.oracle.com/cloud/free/>. A card is needed for identity verification; Always Free resources are not charged.
-2. **Home region** cannot be changed later. Pick the one closest to your users (Singapore `ap-singapore-1` for SG). If Ampere capacity is unavailable there, a nearby region with more capacity (e.g. Tokyo, Seoul, Mumbai) works too — at the cost of some latency.
-3. Recommended: **upgrade to Pay As You Go** (Billing → Upgrade). You still pay nothing within Always Free limits, but it (a) stops Oracle reclaiming "idle" Always Free VMs and (b) makes Ampere capacity much easier to get. Then create a **budget alert** (Billing → Budgets, e.g. US$1) so you are told about any accidental charge.
+1. Go to <https://cloud.google.com/free> → **Get started for free**, sign in with a Google account. A card is required for verification. New accounts also get a US$300 trial credit for 90 days; the always-free VM stays free after the trial ends.
+2. Create a project, e.g. `gsg`.
+3. **Billing → Budgets & alerts → Create budget**: amount US$1, alerts at 50 % / 100 %. You get an email before anything meaningful is charged.
 
 ## 2. Create the VM
 
-Compute → Instances → **Create instance**:
+Console → **Compute Engine → VM instances** (enable the Compute Engine API if asked) → **Create instance**:
 
-- **Image:** Canonical Ubuntu 24.04 (the default aarch64 build for Ampere).
-- **Shape:** Ampere → `VM.Standard.A1.Flex`, **2 OCPU / 12 GB** (Always Free allows up to 4 OCPU / 24 GB in total; 2/12 leaves room for a second VM). Plenty for this stack.
-- **Networking:** create a new VCN with a public subnet; **Assign a public IPv4 address**.
-- **SSH keys:** upload _your personal_ public key (e.g. `~/.ssh/id_ed25519.pub`) — this is your admin login as `ubuntu`, separate from the deploy key.
-- **Boot volume:** 50 GB (Always Free total is 200 GB).
+- **Name:** `gsg` · **Region:** `us-west1` (Oregon) · **Zone:** any.
+- **Machine configuration:** series **E2**, machine type **`e2-micro`** (the page shows a "free tier eligible" note).
+- **OS and storage → Change:** Operating system **Ubuntu**, version **Ubuntu 24.04 LTS (x86/64)**, boot disk type **Standard persistent disk**, size **30 GB**.
+- **Networking → Firewall:** tick **Allow HTTP traffic** and **Allow HTTPS traffic**.
+- Leave everything else as default → **Create**.
 
-"Out of capacity"? Retry later or another availability domain; this is common on free accounts and disappears after upgrading to Pay As You Go.
+Note the **External IP** shown in the VM list. Optional: VPC network → IP addresses → promote it to a **static** address so it survives stopping the VM (same price as an in-use ephemeral IP).
 
-Optional: Networking → IP Management → convert the ephemeral public IP to a **reserved** IP so it survives re-creating the VM.
+## 3. Choose the domain
 
-## 3. Open ports in Oracle's network firewall
+- **Own domain:** create an `A` record `gsg.example.com → <external IP>`.
+- **No domain:** use `<ip-with-dashes>.sslip.io`, e.g. IP `34.82.10.20` → `34-82-10-20.sslip.io`. HTTPS works out of the box.
 
-Networking → Virtual Cloud Networks → your VCN → Security Lists → Default → **Add Ingress Rules** (source `0.0.0.0/0`):
+Caddy gets the TLS certificate automatically on first start; DNS must already point at the VM.
 
-| Protocol | Port | Why                                       |
-| -------- | ---- | ----------------------------------------- |
-| TCP      | 80   | HTTP (Let's Encrypt challenge + redirect) |
-| TCP      | 443  | HTTPS                                     |
-| UDP      | 443  | HTTP/3 (optional)                         |
+## 4. Create the deploy key (on your PC, PowerShell)
 
-SSH (22) is already open. The VM's own iptables firewall is opened by `bootstrap.sh`.
-
-## 4. Choose the domain
-
-- **Own domain:** create an `A` record `gsg.example.com → <public IP>`.
-- **No domain:** use `<ip-with-dashes>.sslip.io`, e.g. IP `203.0.113.10` → `203-0-113-10.sslip.io`. Works with HTTPS out of the box, no setup.
-
-Caddy obtains the TLS certificate automatically on first start; DNS must already point at the VM.
-
-## 5. Bootstrap the server (once)
-
-On your PC (PowerShell), create the key GitHub Actions will use to log in as `deploy`:
+This key is only for GitHub Actions to log in as the `deploy` user:
 
 ```powershell
 ssh-keygen -t ed25519 -f $HOME\.ssh\gsg_deploy -C gsg-deploy -N '""'
+Get-Content $HOME\.ssh\gsg_deploy.pub    # copy this one line (public key)
 ```
 
-Copy the bootstrap script and run it (replace IP and domain):
+## 5. Bootstrap the server (once)
+
+In the console's VM list click **SSH** next to `gsg` (opens a browser terminal, no keys needed). Then run, replacing the domain and pasting your **public** key:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/JinChor1/gsg-backend/dev_main/deploy/bootstrap.sh
+sudo bash bootstrap.sh 34-82-10-20.sslip.io "ssh-ed25519 AAAA... gsg-deploy"
+```
+
+It: adds 2 GB swap, updates the OS, installs Docker + Compose with log rotation and automatic security updates, creates the `deploy` user (docker group, your deploy key), creates `/opt/gsg/.env` with random Postgres/Redis passwords, and schedules a nightly backup at 03:00. Safe to re-run.
+
+Check the deploy login from your PC:
 
 ```powershell
-scp deploy/bootstrap.sh ubuntu@203.0.113.10:
-$pub = Get-Content $HOME\.ssh\gsg_deploy.pub
-ssh ubuntu@203.0.113.10 "sudo bash bootstrap.sh 203-0-113-10.sslip.io '$pub'"
+ssh -i $HOME\.ssh\gsg_deploy deploy@34.82.10.20 "docker ps"
 ```
 
-It: opens 80/443 in iptables, updates the OS, installs Docker + Compose and unattended security upgrades, creates the `deploy` user (docker group, your deploy key), creates `/opt/gsg/.env` with random Postgres/Redis passwords, and schedules a nightly backup at 03:00. Safe to re-run.
-
-Check the deploy login works:
-
-```powershell
-ssh -i $HOME\.ssh\gsg_deploy deploy@203.0.113.10 "docker ps"
-```
+Accept the host key when asked; it is saved to your `known_hosts`.
 
 ## 6. Add GitHub secrets (you run these; values never leave your PC)
 
 Both repos have a `production` environment (only `v*` tags may deploy to it). Set the same values on both:
 
 ```powershell
-$ip = "203.0.113.10"
-$url = "https://203-0-113-10.sslip.io"
+$ip = "34.82.10.20"
+$url = "https://34-82-10-20.sslip.io"
 ssh-keyscan -t ed25519 $ip | Out-File -Encoding ascii $HOME\.ssh\gsg_known_hosts
 foreach ($repo in "JinChor1/gsg-backend", "JinChor1/gsg-frontend") {
   gh secret set DEPLOY_HOST --env production -R $repo --body $ip
@@ -112,11 +118,11 @@ foreach ($repo in "JinChor1/gsg-backend", "JinChor1/gsg-frontend") {
 }
 ```
 
-Compare the `ssh-keyscan` fingerprint with the one you accepted on your first `ssh ubuntu@…` login (`ssh-keygen -lf $HOME\.ssh\gsg_known_hosts`).
+Check the scanned key matches the one you accepted in step 5: `ssh-keygen -lf $HOME\.ssh\gsg_known_hosts` vs the fingerprint shown then.
 
 ## 7. First release
 
-Order matters the first time: **backend first** (it uploads the stack files), then frontend.
+Backend first (it uploads the stack files to the server), then frontend.
 
 ```bash
 # 1. Release PR: dev_main -> main ("Create a merge commit"), wait for green checks, merge.
@@ -126,24 +132,28 @@ git tag -a v0.1.0 -m "v0.1.0"
 git push origin v0.1.0
 ```
 
-Watch it: `gh run watch -R JinChor1/gsg-backend`. Then do the same in `gsg-frontend`.
-The Release workflow: verifies the tag is on `main` → runs the full CI suite → builds the arm64 image and pushes it to GHCR → uploads stack files (backend) → `deploy.sh` pulls the image, runs migrations (backend), restarts the service and waits for its healthcheck (automatic rollback on failure) → smoke-tests `APP_URL` → creates the GitHub Release with generated notes.
+Watch it: `gh run watch -R JinChor1/gsg-backend`. Then the same in `gsg-frontend`.
+The Release workflow: verifies the tag is on `main` → full CI → builds the amd64 image and pushes it to GHCR → uploads stack files (backend) → `deploy.sh` pulls the image, runs migrations (backend), restarts the service and waits for its healthcheck (automatic rollback on failure) → smoke-tests `APP_URL` → creates a GitHub Release.
+
+## 8. After 2–3 days: check billing
+
+**Billing → Reports**, group by SKU. Expect US$0 (or trial credit use only). If "External IP" or "Balanced PD" appears, fix the disk type / tell Claude so the cost can be weighed against alternatives.
 
 ## Operations
 
-SSH in as `deploy` and `cd /opt/gsg`, then:
+SSH in (`ssh -i $HOME\.ssh\gsg_deploy deploy@<ip>` or the console SSH button, then `sudo -iu deploy`), `cd /opt/gsg`:
 
-| Task          | Command                                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Status        | `docker compose -f docker-compose.prod.yml ps`                                                                     |
-| Logs          | `docker compose -f docker-compose.prod.yml logs -f api` (or `web`, `caddy`)                                        |
-| Roll back     | `./deploy.sh api v0.1.0` (any previously released tag)                                                             |
-| Manual backup | `./backup.sh` (files in `/opt/gsg/backups`)                                                                        |
-| Restore       | `gunzip -c backups/<file>.sql.gz \| docker compose -f docker-compose.prod.yml exec -T postgres psql -U gsg -d gsg` |
-| DB shell      | `docker compose -f docker-compose.prod.yml exec postgres psql -U gsg -d gsg`                                       |
+| Task            | Command                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Status / memory | `docker compose -f docker-compose.prod.yml ps` · `docker stats --no-stream` · `free -m`                            |
+| Logs            | `docker compose -f docker-compose.prod.yml logs -f api` (or `web`, `caddy`)                                        |
+| Roll back       | `./deploy.sh api v0.1.0` (any previously released tag)                                                             |
+| Manual backup   | `./backup.sh` (files in `/opt/gsg/backups`)                                                                        |
+| Restore         | `gunzip -c backups/<file>.sql.gz \| docker compose -f docker-compose.prod.yml exec -T postgres psql -U gsg -d gsg` |
+| DB shell        | `docker compose -f docker-compose.prod.yml exec postgres psql -U gsg -d gsg`                                       |
 
 Notes:
 
-- Migrations are forward-only; rollbacks restart old code on the new schema, so keep schema changes backward compatible (expand → migrate → contract).
-- Backups live on the same VM. For real data, also copy them off-box (e.g. OCI Object Storage, 20 GB Always Free).
+- Migrations are forward-only; a rollback restarts old code on the new schema, so keep schema changes backward compatible (expand → migrate → contract).
+- Backups live on the same VM. For real data, also copy them off-box (Cloud Storage has a 5 GB free tier in the same US regions).
 - If automated API graders hit the server hard, raise `RATE_LIMIT_MAX` in `/opt/gsg/.env` and run `./deploy.sh api <current tag>`.

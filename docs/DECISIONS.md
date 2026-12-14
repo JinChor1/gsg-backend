@@ -75,10 +75,10 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
 - **Alternatives:** Separate workflows per check (more parallel, slower overall for a small repo); required reviews (impossible for a solo developer).
 - **Consequences:** Every change runs the full check suite in about 1 minute. CD is deferred until hosting is chosen.
 
-## ADR-013: Branching model and tag-triggered deployment to an Oracle Cloud VPS
+## ADR-013: Branching model and tag-triggered deployment to a Google Cloud free tier VM
 
 - **Date:** 2026-12-14 · **Status:** Accepted (chosen by project owner)
-- **Context:** Hosting decided: Oracle Cloud Always Free VM running DB + Redis + API + web. Releases should be explicit.
-- **Decision:** `main` (tags only) / `dev_main` (default, integration) / `feat|fix|chore|hotfix/*`, enforced by a `branch-policy` required check. A `vX.Y.Z` tag on `main` runs CI, builds an arm64 image (native `ubuntu-24.04-arm` runner) to GHCR and deploys over SSH with Docker Compose; Caddy terminates TLS. Migrations run in production with drizzle-orm's migrator (`dist/db/migrate.js`), since drizzle-kit is a dev dependency.
-- **Alternatives:** Deploy on every push to `main` (less control); managed PaaS (see the hosting table in ROADMAP); building images on the VM (slow, uses the VM's CPU).
-- **Consequences:** Free hosting with one VM as a single point of failure; nightly `pg_dump` backups on the VM. Rollback = `deploy.sh <service> <older tag>`.
+- **Context:** Releases should be explicit and free to host. Oracle Cloud Always Free was the first choice but account registration failed, so the target is Google Cloud's always-free `e2-micro` (x86_64, 1 GB RAM, 30 GB standard disk, US regions only) running DB + Redis + API + web.
+- **Decision:** `main` (tags only) / `dev_main` (default, integration) / `feat|fix|chore|hotfix/*`, enforced by a `branch-policy` required check. A `vX.Y.Z` tag on `main` runs CI, builds a `linux/amd64` image to GHCR and deploys over SSH with Docker Compose; Caddy terminates TLS. The stack is memory-limited to ~750 MB (Postgres 64 MB shared buffers, Redis 48 MB, Node heap 160 MB) with 2 GB swap. Migrations run in production with drizzle-orm's migrator (`dist/db/migrate.js`), since drizzle-kit is a dev dependency.
+- **Alternatives:** Oracle Cloud Always Free (registration failed); a paid US$4–6/month VPS with a Singapore region (more RAM, lower latency; still the upgrade path); free PaaS split across Render/Neon/Upstash (cold starts after idle hurt performance); deploying on every push to `main`.
+- **Consequences:** Free hosting but US-only regions (~170–200 ms from Singapore) and tight memory; one VM is a single point of failure; nightly `pg_dump` backups on the VM. The external IPv4 may cost ~US$3.65/month (sources disagree): check billing after the first days. Rollback = `deploy.sh <service> <older tag>`.

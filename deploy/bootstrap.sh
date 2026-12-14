@@ -1,29 +1,40 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Oracle Cloud Ubuntu 24.04 VM. Run as the default
-# 'ubuntu' user:   sudo bash bootstrap.sh <app-domain> "<deploy-public-key>"
-# Idempotent: safe to re-run.
+# One-time setup of a fresh Google Cloud e2-micro VM (Ubuntu 24.04 LTS, x86_64).
+# Run from the VM's browser SSH session:
+#   sudo bash bootstrap.sh <app-domain> "<deploy-public-key>"
+# Idempotent: safe to re-run. Ports 80/443 are opened by the VPC firewall
+# ("Allow HTTP/HTTPS traffic" when creating the VM), not on the host.
 set -euo pipefail
 
 domain="${1:?usage: sudo bash bootstrap.sh <app-domain> \"<ssh-public-key>\"}"
 pubkey="${2:?pass the GitHub Actions deploy PUBLIC key as the 2nd argument}"
 app_dir=/opt/gsg
-
-echo "==> Host firewall: allow HTTP/HTTPS (Oracle images only allow SSH by default)"
-# Done before installing Docker so the saved rules don't include Docker's own chains.
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-apt-get install -y iptables-persistent
-allow() { iptables -C INPUT "$@" -j ACCEPT 2>/dev/null || iptables -I INPUT 6 "$@" -j ACCEPT; }
-allow -p tcp -m state --state NEW --dport 80
-allow -p tcp -m state --state NEW --dport 443
-allow -p udp --dport 443 # HTTP/3
-netfilter-persistent save
 
-echo "==> System updates and packages"
+echo "==> 2 GB swap (the e2-micro has only 1 GB RAM)"
+if ! swapon --show | grep -q /swapfile; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-gsg.conf
+sysctl -p /etc/sysctl.d/99-gsg.conf
+
+echo "==> System updates, Docker, automatic security updates"
+apt-get update -y
 apt-get upgrade -y
 apt-get install -y docker.io docker-compose-v2 unattended-upgrades
-systemctl enable --now docker
 dpkg-reconfigure -f noninteractive unattended-upgrades
+
+echo "==> Docker log rotation (30 GB disk)"
+install -d /etc/docker
+cat > /etc/docker/daemon.json <<'JSON'
+{ "log-driver": "local", "log-opts": { "max-size": "10m", "max-file": "3" } }
+JSON
+systemctl enable docker
+systemctl restart docker
 
 echo "==> Deploy user (used by GitHub Actions over SSH)"
 id deploy &>/dev/null || useradd --create-home --shell /bin/bash deploy

@@ -35,7 +35,7 @@ Repo: `gsg-backend` (public). Branch protection on `main` (PR + green checks).
 Extras: Dependabot (npm + actions, weekly), CodeQL, `concurrency` to cancel superseded runs, PR template.
 `.github/workflows/deploy.yml` (on push to main after CI): run migrations against the hosted DB, then deploy — shape depends on the hosting choice.
 
-## Hosting plan (decided: Oracle Cloud Always Free VPS — see ADR and DEPLOYMENT.md; options below kept for reference)
+## Hosting plan (decided: Google Cloud free tier `e2-micro` VM — see ADR-013 and DEPLOYMENT.md; options below kept for reference)
 
 | Option                                       | API                         | Postgres                            | Redis                       | Cost                                  | Notes                                                              |
 | -------------------------------------------- | --------------------------- | ----------------------------------- | --------------------------- | ------------------------------------- | ------------------------------------------------------------------ |

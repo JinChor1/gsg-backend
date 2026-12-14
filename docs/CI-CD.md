@@ -37,7 +37,7 @@ Tags `v*` are protected by a ruleset: they cannot be moved or deleted (admins ca
 
 ## Release & deployment — `.github/workflows/release.yml`
 
-Trigger: pushing a tag `vX.Y.Z`. Steps: tag must be on `main` → full CI (`ci.yml` reused via `workflow_call`) → build **linux/arm64** image on a native Arm runner, push to `ghcr.io/jinchor1/gsg-backend:<tag>` → deploy job in the `production` environment (only `v*` tags allowed) uploads the stack files and runs `/opt/gsg/deploy.sh api <tag>` over SSH (pull, migrate, restart, wait for healthcheck, automatic rollback) → smoke test `APP_URL/health/ready` → GitHub Release with generated notes.
+Trigger: pushing a tag `vX.Y.Z`. Steps: tag must be on `main` → full CI (`ci.yml` reused via `workflow_call`) → build **linux/amd64** image (same CPU type as the Google Cloud `e2-micro` VM), push to `ghcr.io/jinchor1/gsg-backend:<tag>` → deploy job in the `production` environment (only `v*` tags allowed) uploads the stack files and runs `/opt/gsg/deploy.sh api <tag>` over SSH (pull, migrate, restart, wait for healthcheck, automatic rollback) → smoke test `APP_URL/health/ready` → GitHub Release with generated notes.
 
 ```bash
 # after merging the release PR into main

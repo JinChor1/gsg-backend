@@ -1,4 +1,5 @@
-# Production stack for one VPS (Oracle Cloud Always Free, Ampere A1 / arm64).
+# Production stack for one VM: Google Cloud free tier e2-micro (x86_64, 1 GB RAM + 2 GB swap).
+# Memory limits below keep the whole stack around 750 MB.
 # Lives at /opt/gsg on the server; values come from /opt/gsg/.env (see .env.example).
 # Only Caddy is reachable from the internet; everything else is on the private network.
 name: gsg
@@ -7,7 +8,8 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ['80:80', '443:443', '443:443/udp']
+    ports: ['80:80', '443:443']
+    mem_limit: 96m
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
     volumes:
@@ -20,6 +22,7 @@ services:
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]
+    mem_limit: 32m
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/healthz']
       interval: 10s
@@ -35,12 +38,14 @@ services:
       PORT: 3000
       LOG_LEVEL: info
       DATABASE_URL: postgres://gsg:${POSTGRES_PASSWORD:?}@postgres:5432/gsg
-      DB_POOL_MAX: 10
+      DB_POOL_MAX: 5
+      NODE_OPTIONS: --max-old-space-size=160
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       CACHE_TTL_SECONDS: 60
       CORS_ORIGINS: https://${APP_DOMAIN}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
       TRUST_PROXY: 1
+    mem_limit: 256m
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -53,6 +58,12 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    # Small-memory tuning for a 1 GB VM.
+    command: >-
+      postgres -c shared_buffers=64MB -c effective_cache_size=192MB -c work_mem=2MB
+      -c maintenance_work_mem=32MB -c max_connections=30
+    mem_limit: 256m
+    shm_size: 64m
     environment:
       POSTGRES_USER: gsg
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -70,9 +81,10 @@ services:
     command:
       - sh
       - -c
-      - exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 256mb --maxmemory-policy allkeys-lru --save ""
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 48mb --maxmemory-policy allkeys-lru --save ""
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    mem_limit: 96m
     healthcheck:
       test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
       interval: 5s

@@ -6,7 +6,7 @@ Repo: https://github.com/JinChor1/gsg-backend (public, as the assignment require
 
 Runs on every pull request and on push to `main` or `dev_main` (and is reused by the release workflow); superseded runs on the same ref are cancelled (`concurrency`). Node version from `.nvmrc` (22) with npm cache.
 
-`ci`: Postgres 17 + Redis 7 service containers → format → lint → typecheck → `db:migrate` (migrations apply cleanly) → unit tests + integration tests against the service containers (`RUN_INT_TESTS=1`) with coverage (≥ 70%) → build → smoke test of the compiled server (`/health/ready` with real DB + Redis, 404 JSON) → `npm audit --omit=dev --audit-level=high`. `docker`: builds the production image (Buildx, GHA cache).
+`ci`: Postgres 17 + Redis 7 service containers → format → lint → typecheck → `db:migrate` (migrations apply cleanly) → `db:seed` twice plus `--reset` (re-runnable) → unit tests + integration tests against the service containers (`RUN_INT_TESTS=1`) with coverage (≥ 70%) → build → smoke test of the compiled server (`/health/ready` with real DB + Redis, 404 JSON) → the Postman collection via newman against that server (`npm run test:postman`) → `npm audit --omit=dev --audit-level=high`. `docker`: builds the production image (Buildx, GHA cache).
 
 ## Branching model
 

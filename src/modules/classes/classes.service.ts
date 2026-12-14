@@ -1,6 +1,7 @@
 import type { Cache } from '../../lib/cache.js'
 import { HttpError } from '../../lib/http-error.js'
 import { isNotNullViolation, isUniqueViolation } from '../../lib/pg-errors.js'
+import { TEACHERS_AVAILABLE_CACHE_KEY } from '../teachers/teachers.service.js'
 import type { ClassesRepository } from './classes.repository.js'
 import type { CreateClassInput, SchoolClass } from './classes.schema.js'
 
@@ -52,7 +53,8 @@ export function createClassesService({ repo, cache }: ClassesServiceDeps) {
         }
         throw err
       }
-      await cache.invalidate(CLASSES_LIST_CACHE_KEY)
+      // The new class's form teacher is no longer available for another class.
+      await cache.invalidate(CLASSES_LIST_CACHE_KEY, TEACHERS_AVAILABLE_CACHE_KEY)
       return created
     },
   }

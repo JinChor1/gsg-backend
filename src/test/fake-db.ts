@@ -43,11 +43,15 @@ export function pgClassesUniqueViolation(constraint: string, params: unknown[] =
   return pgDriverError('23505', { constraint, params, query: CLASSES_INSERT_SQL })
 }
 
-/** A `db.select(...).from(table).where(cond)` builder that was not awaited (used as a subquery). */
+/**
+ * A `db.select(...).from(table).where(cond)` builder: either used as a subquery
+ * (never awaited) or finished with `.orderBy(...)` (a filtered list query).
+ */
 class FakeSubquery {
   constructor(
     readonly table: unknown,
     readonly where: unknown,
+    readonly orderBy: (_order?: unknown) => Promise<unknown[]>,
   ) {}
 }
 
@@ -75,6 +79,9 @@ type ClassSeed = { level: string; name: string; teacherEmail: string }
 /**
  * In-memory stand-in for the Drizzle builder chains used by the repositories:
  *   teachers.list   select(cols).from(teachers).orderBy(order)
+ *   teachers.listAvailable
+ *                   select(cols).from(teachers).where(notExists(sub)).orderBy(order),
+ *                     where sub = select(...).from(classes).where(eq(formTeacherId, teachers.id))
  *   teachers.create insert(teachers).values(input).returning(cols)
  *   classes.list    select(cols).from(classes).innerJoin(teachers, on).orderBy(order)
  *   classes.create  insert(classes).values({ level, name, formTeacherId: sql`${sub}` })
@@ -107,6 +114,12 @@ export function createFakeDb(initial: Teacher[] = [], initialClasses: ClassSeed[
     return teachers.map((t) => ({ ...t }))
   }
 
+  /** Teachers who are not the form teacher of any class (id = index + 1). */
+  function listAvailableTeachers(): Teacher[] {
+    const taken = new Set(classes.map((c) => c.formTeacherId))
+    return teachers.flatMap((t, index) => (taken.has(index + 1) ? [] : [{ ...t }]))
+  }
+
   function listClasses(): Array<{ level: string; name: string; formTeacherName: string }> {
     return classes.flatMap((c) => {
       const teacher = teachers[c.formTeacherId - 1]
@@ -122,8 +135,16 @@ export function createFakeDb(initial: Teacher[] = [], initialClasses: ClassSeed[
         if (table === classesTable) return listClasses()
         throw new Error('fake db: unknown table')
       }
+      const runFiltered = (cond: unknown) => async () => {
+        takeSelectError()
+        // The only filtered list: teachers WHERE NOT EXISTS (classes of that teacher).
+        if (table === teachersTable && findSubquery(cond)?.table === classesTable) {
+          return listAvailableTeachers()
+        }
+        throw new Error('fake db: unsupported filtered select')
+      }
       return {
-        where: (cond: unknown) => new FakeSubquery(table, cond),
+        where: (cond: unknown) => new FakeSubquery(table, cond, runFiltered(cond)),
         innerJoin: (_joined: unknown, _on: unknown) => ({ orderBy: run }),
         orderBy: run,
       }

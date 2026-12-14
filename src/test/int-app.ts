@@ -8,7 +8,10 @@ import { createDb, type Database } from '../db/client.js'
 import { createCache } from '../lib/cache.js'
 import { createRedis, type Redis } from '../lib/redis.js'
 import { CLASSES_LIST_CACHE_KEY } from '../modules/classes/classes.service.js'
-import { TEACHERS_LIST_CACHE_KEY } from '../modules/teachers/teachers.service.js'
+import {
+  TEACHERS_AVAILABLE_CACHE_KEY,
+  TEACHERS_LIST_CACHE_KEY,
+} from '../modules/teachers/teachers.service.js'
 import { acquireIntTestLock, INT_LOCK_TIMEOUT_MS } from './int-lock.js'
 
 /**
@@ -18,7 +21,7 @@ import { acquireIntTestLock, INT_LOCK_TIMEOUT_MS } from './int-lock.js'
 export const describeInt = process.env.RUN_INT_TESTS === '1' ? describe : describe.skip
 
 /** Every list cache key; reset() clears them all. */
-const CACHE_KEYS = [TEACHERS_LIST_CACHE_KEY, CLASSES_LIST_CACHE_KEY]
+const CACHE_KEYS = [TEACHERS_LIST_CACHE_KEY, TEACHERS_AVAILABLE_CACHE_KEY, CLASSES_LIST_CACHE_KEY]
 
 type IntContext = { app: Express; db: Database; pool: Pool; redis: Redis }
 

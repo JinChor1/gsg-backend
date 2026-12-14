@@ -2,7 +2,7 @@ import request from 'supertest'
 import { createFakeDb, pgDriverError } from '../../test/fake-db.js'
 import { buildTestApp, createFakeRedis } from '../../test/test-app.js'
 import type { Teacher } from './teachers.schema.js'
-import { TEACHERS_LIST_CACHE_KEY } from './teachers.service.js'
+import { TEACHERS_AVAILABLE_CACHE_KEY, TEACHERS_LIST_CACHE_KEY } from './teachers.service.js'
 
 const mary: Teacher = {
   name: 'Mary',
@@ -23,8 +23,17 @@ const SUBJECT_MSG =
   'Physical Education, Social Studies, Character and Citizenship Education'
 const flush = () => new Promise((r) => setImmediate(r)) // let fire-and-forget cache writes settle
 
-function setup(initial: Teacher[] = []) {
-  const fake = createFakeDb(initial)
+const ken: Teacher = {
+  name: 'Ken',
+  subject: 'Mother Tongue Language',
+  email: 'teacherken@gmail.com',
+  contactNumber: '61824191',
+}
+
+type ClassSeed = { level: string; name: string; teacherEmail: string }
+
+function setup(initial: Teacher[] = [], classes: ClassSeed[] = []) {
+  const fake = createFakeDb(initial, classes)
   const redis = createFakeRedis()
   const { app } = buildTestApp({ db: fake.db, redis: redis as never })
   return { app, fake, redis }
@@ -271,7 +280,7 @@ describe('POST /api/teachers', () => {
     expect(redis.store.has(TEACHERS_LIST_CACHE_KEY)).toBe(true)
 
     await request(app).post('/api/teachers').send(mary).expect(201)
-    expect(redis.del).toHaveBeenCalledWith(TEACHERS_LIST_CACHE_KEY)
+    expect(redis.del).toHaveBeenCalledWith(TEACHERS_LIST_CACHE_KEY, TEACHERS_AVAILABLE_CACHE_KEY)
     expect(redis.store.has(TEACHERS_LIST_CACHE_KEY)).toBe(false)
 
     await request(app)
@@ -355,5 +364,137 @@ describe('GET /api/teachers', () => {
     const { app, fake } = setup()
     fake.failNextSelect(new Error('connection terminated'))
     await request(app).get('/api/teachers').expect(500, { error: 'Internal server error' })
+  })
+})
+
+describe('GET /api/teachers?available=…', () => {
+  /** Mary is form teacher of Class 1A; John and Ken have no class. */
+  const withClass = () =>
+    setup([mary, john, ken], [{ level: 'Primary 1', name: 'Class 1A', teacherEmail: mary.email }])
+
+  it('available=true → 200 { data } without form teachers, same item shape and order', async () => {
+    const { app } = withClass()
+    const res = await request(app).get('/api/teachers?available=true').expect(200)
+    expect(res.headers['content-type']).toMatch(/^application\/json(;|$)/)
+    expect(res.body).toEqual({ data: [john, ken] })
+  })
+
+  it.each(['/api/teachers', '/api/teachers?available=false', '/api/teachers?foo=bar'])(
+    '%s → all teachers (unchanged contract)',
+    async (url) => {
+      const { app } = withClass()
+      await request(app)
+        .get(url)
+        .expect(200, { data: [mary, john, ken] })
+    },
+  )
+
+  it('available=true → { data: [] } when every teacher is a form teacher', async () => {
+    const { app } = setup(
+      [mary, john],
+      [
+        { level: 'Primary 1', name: 'Class 1A', teacherEmail: mary.email },
+        { level: 'Primary 2', name: 'Class 2B', teacherEmail: john.email },
+      ],
+    )
+    await request(app).get('/api/teachers?available=true').expect(200, { data: [] })
+  })
+
+  it('available=true → { data: [] } when there are no teachers', async () => {
+    const { app } = setup()
+    await request(app).get('/api/teachers?available=true').expect(200, { data: [] })
+  })
+
+  it.each([
+    ['empty', 'available='],
+    ['upper case', 'available=TRUE'],
+    ['numeric', 'available=1'],
+    ['word', 'available=yes'],
+    ['repeated', 'available=true&available=true'],
+  ])('400 when available is %s (%s), without querying the DB', async (_label, qs) => {
+    const { app, fake, redis } = withClass()
+    await request(app)
+      .get(`/api/teachers?${qs}`)
+      .expect(400, { error: 'available: Must be true or false' })
+    expect(fake.select).not.toHaveBeenCalled()
+    expect(redis.get).not.toHaveBeenCalled()
+  })
+
+  it('selects only public columns', async () => {
+    const { app, fake } = withClass()
+    await request(app).get('/api/teachers?available=true').expect(200)
+    expect(Object.keys(fake.select.mock.calls[0]?.[0] as object).sort()).toEqual([
+      'contactNumber',
+      'email',
+      'name',
+      'subject',
+    ])
+  })
+
+  it('caches each variant under its own key', async () => {
+    const { app, redis } = withClass()
+    await request(app).get('/api/teachers?available=true').expect(200)
+    await request(app).get('/api/teachers').expect(200)
+    await flush()
+    expect(redis.store.get(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(
+      JSON.stringify({ data: [john, ken] }),
+    )
+    expect(redis.store.get(TEACHERS_LIST_CACHE_KEY)).toBe(
+      JSON.stringify({ data: [mary, john, ken] }),
+    )
+  })
+
+  it('serves the second request from cache, not the DB', async () => {
+    const { app, fake } = withClass()
+    await request(app).get('/api/teachers?available=true').expect(200)
+    await flush()
+    fake.teachers.push({ ...mary, email: 'behind@example.com' })
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(200, { data: [john, ken] })
+  })
+
+  it('invalidates after POST /api/teachers (a new teacher is available)', async () => {
+    const { app, redis } = withClass()
+    await request(app).get('/api/teachers?available=true').expect(200)
+    await flush()
+    const lee = { ...john, name: 'Lee', email: 'lee@example.com' }
+    await request(app).post('/api/teachers').send(lee).expect(201)
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(false)
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(200, { data: [john, ken, lee] })
+  })
+
+  it('invalidates after POST /api/classes (the form teacher is no longer available)', async () => {
+    const { app } = withClass()
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(200, { data: [john, ken] })
+    await flush()
+    await request(app)
+      .post('/api/classes')
+      .send({ level: 'Primary 2', name: 'Class 2B', teacherEmail: ken.email })
+      .expect(201)
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(200, { data: [john] })
+  })
+
+  it('answers 304 to a matching If-None-Match', async () => {
+    const { app } = withClass()
+    const first = await request(app).get('/api/teachers?available=true').expect(200)
+    await request(app)
+      .get('/api/teachers?available=true')
+      .set('If-None-Match', first.headers.etag!)
+      .expect(304)
+  })
+
+  it('500 { error } when the DB query fails', async () => {
+    const { app, fake } = withClass()
+    fake.failNextSelect(new Error('connection terminated'))
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(500, { error: 'Internal server error' })
   })
 })

@@ -4,7 +4,10 @@ import type { Logger } from 'pino'
 import { z } from 'zod'
 import { createClassBody, type CreateClassInput } from '../modules/classes/classes.schema.js'
 import { CLASSES_LIST_CACHE_KEY } from '../modules/classes/classes.service.js'
-import { TEACHERS_LIST_CACHE_KEY } from '../modules/teachers/teachers.service.js'
+import {
+  TEACHERS_AVAILABLE_CACHE_KEY,
+  TEACHERS_LIST_CACHE_KEY,
+} from '../modules/teachers/teachers.service.js'
 import { createTeacherBody, type CreateTeacherInput } from '../modules/teachers/teachers.schema.js'
 import type { Database } from './client.js'
 import { classes, teachers } from './schema.js'
@@ -16,7 +19,11 @@ export type SeedResult = { teachers: Counts; classes: Counts }
 export type SeedData = { teachers: CreateTeacherInput[]; classes: CreateClassInput[] }
 
 /** List cache keys the seed makes stale (the GET endpoints' read-through cache). */
-export const SEED_CACHE_KEYS = [TEACHERS_LIST_CACHE_KEY, CLASSES_LIST_CACHE_KEY] as const
+export const SEED_CACHE_KEYS = [
+  TEACHERS_LIST_CACHE_KEY,
+  TEACHERS_AVAILABLE_CACHE_KEY,
+  CLASSES_LIST_CACHE_KEY,
+] as const
 
 /**
  * Parses raw seed rows with the API's own request schemas (same trimming and

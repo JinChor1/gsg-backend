@@ -13,7 +13,7 @@
  */
 import request from 'supertest'
 import { describeInt, setupIntApp } from '../../test/int-app.js'
-import { TEACHERS_LIST_CACHE_KEY } from './teachers.service.js'
+import { TEACHERS_AVAILABLE_CACHE_KEY, TEACHERS_LIST_CACHE_KEY } from './teachers.service.js'
 
 const mary = {
   name: 'Mary',
@@ -86,5 +86,83 @@ describeInt('teachers API (Postgres + Redis integration)', () => {
     await request(int.app)
       .get('/api/teachers')
       .expect(200, { data: [mary, john] })
+  })
+
+  describe('GET /api/teachers?available=true', () => {
+    const ken = {
+      name: 'Ken',
+      subject: 'Mother Tongue Language',
+      email: 'teacherken@gmail.com',
+      contactNumber: '61824191',
+    }
+
+    /** Waits for the fire-and-forget cache write of `key`. */
+    async function cached(key: string) {
+      for (let i = 0; i < 50 && (await int.redis.get(key)) === null; i++) {
+        await new Promise((r) => setTimeout(r, 10))
+      }
+      return JSON.parse((await int.redis.get(key)) ?? 'null') as unknown
+    }
+
+    beforeEach(async () => {
+      for (const t of [mary, john, ken]) {
+        await request(int.app).post('/api/teachers').send(t).expect(201)
+      }
+    })
+
+    it('excludes form teachers via the real NOT EXISTS query, keeping id order', async () => {
+      await request(int.app)
+        .post('/api/classes')
+        .send({ level: 'Primary 1', name: 'Class 1A', teacherEmail: john.email })
+        .expect(201)
+      await request(int.app)
+        .get('/api/teachers?available=true')
+        .expect(200, { data: [mary, ken] })
+      await request(int.app)
+        .get('/api/teachers?available=false')
+        .expect(200, { data: [mary, john, ken] })
+    })
+
+    it('returns 400 for an invalid value', async () => {
+      await request(int.app)
+        .get('/api/teachers?available=yes')
+        .expect(400, { error: 'available: Must be true or false' })
+    })
+
+    it('is cached under its own key and invalidated by POST /api/classes', async () => {
+      await request(int.app)
+        .get('/api/teachers?available=true')
+        .expect(200, { data: [mary, john, ken] })
+      await request(int.app).get('/api/teachers').expect(200)
+      expect(await cached(TEACHERS_AVAILABLE_CACHE_KEY)).toEqual({ data: [mary, john, ken] })
+      expect(await cached(TEACHERS_LIST_CACHE_KEY)).toEqual({ data: [mary, john, ken] })
+
+      await request(int.app)
+        .post('/api/classes')
+        .send({ level: 'Primary 1', name: 'Class 1A', teacherEmail: mary.email })
+        .expect(201)
+      expect(await int.redis.get(TEACHERS_AVAILABLE_CACHE_KEY)).toBeNull()
+      expect(await int.redis.get(TEACHERS_LIST_CACHE_KEY)).not.toBeNull()
+      await request(int.app)
+        .get('/api/teachers?available=true')
+        .expect(200, { data: [john, ken] })
+    })
+
+    it('uses the classes_form_teacher_unique index for the NOT EXISTS probe', async () => {
+      // Tiny tables would be seq-scanned; disable that to see the index is usable.
+      const client = await int.pool.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query('SET LOCAL enable_seqscan = off')
+        const { rows } = await client.query<{ 'QUERY PLAN': string }>(
+          'EXPLAIN SELECT name FROM teachers t WHERE NOT EXISTS ' +
+            '(SELECT 1 FROM classes c WHERE c.form_teacher_id = t.id) ORDER BY t.id',
+        )
+        expect(rows.map((r) => r['QUERY PLAN']).join('\n')).toMatch(/classes_form_teacher_unique/)
+      } finally {
+        await client.query('ROLLBACK')
+        client.release()
+      }
+    })
   })
 })

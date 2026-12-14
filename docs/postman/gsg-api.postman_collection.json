@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "GSG School Admin API",
-    "description": "Contract tests for the GSG School Admin API (see docs/REQUIREMENTS.md, assumptions A1–A11).\n\nRun the whole collection in order (Collection Runner or `npm run test:postman`). `baseUrl` defaults to http://localhost:3000; the `gsg-local` environment sets the same value.\n\nEmails and class names include a per-run `runId`, so the collection can be re-run against a non-empty database. Every response is checked for an application/json Content-Type; error responses are checked for the exact `{ \"error\": \"...\" }` body.",
+    "description": "Contract tests for the GSG School Admin API (see docs/REQUIREMENTS.md, assumptions A1–A12).\n\nRun the whole collection in order (Collection Runner or `npm run test:postman`). `baseUrl` defaults to http://localhost:3000; the `gsg-local` environment sets the same value.\n\nEmails and class names include a per-run `runId`, so the collection can be re-run against a non-empty database. Every response is checked for an application/json Content-Type; error responses are checked for the exact `{ \"error\": \"...\" }` body.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -518,6 +518,36 @@
           }
         },
         {
+          "name": "List available teachers — before Add class",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('body is exactly { data: [...] } of teachers', () => {",
+                  "  pm.expect(body).to.have.all.keys('data');",
+                  "  body.data.forEach((t) => pm.expect(t).to.have.all.keys('name', 'subject', 'email', 'contactNumber'));",
+                  "});",
+                  "pm.test('both new teachers are still available (no class yet)', () => {",
+                  "  const emails = body.data.map((t) => t.email);",
+                  "  pm.expect(emails).to.include(pm.collectionVariables.get('classTeacherEmail'));",
+                  "  pm.expect(emails).to.include(`teacherlee${pm.collectionVariables.get('runId')}@gmail.com`);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers?available=true",
+            "description": "A12. Fetched before \"Add class\" so the next available-teachers request proves the cached list is invalidated by POST /api/classes."
+          }
+        },
+        {
           "name": "Add class",
           "event": [
             {
@@ -792,6 +822,92 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/classes"
+          }
+        },
+        {
+          "name": "List available teachers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('body is exactly { data: [...] }', () => {",
+                  "  pm.expect(body).to.have.all.keys('data');",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "});",
+                  "pm.test('every item is exactly { name, subject, email, contactNumber }', () =>",
+                  "  body.data.forEach((t) => pm.expect(t).to.have.all.keys('name', 'subject', 'email', 'contactNumber')),",
+                  ");",
+                  "const emails = body.data.map((t) => t.email);",
+                  "const runId = pm.collectionVariables.get('runId');",
+                  "pm.test('excludes the teacher who just became a form teacher (cache invalidated)', () =>",
+                  "  pm.expect(emails).not.to.include(pm.collectionVariables.get('classTeacherEmail')),",
+                  ");",
+                  "pm.test('includes the teacher without a class, once', () => {",
+                  "  const matches = body.data.filter((t) => t.email === `teacherlee${runId}@gmail.com`);",
+                  "  pm.expect(matches).to.eql([{ name: 'Lee', subject: 'Science', email: `teacherlee${runId}@gmail.com`, contactNumber: '81234567' }]);",
+                  "});",
+                  "pm.test('includes the teacher registered in the Teachers folder (no class)', () =>",
+                  "  pm.expect(emails).to.include(pm.collectionVariables.get('teacherEmail')),",
+                  ");",
+                  "// Cross-check against the full lists. The database may hold the seed (Mary and Ken are",
+                  "// form teachers of Class 1A and 2B) or other data, so the rules are checked generally.",
+                  "pm.sendRequest(pm.variables.replaceIn('{{baseUrl}}/api/teachers'), (err1, all) => {",
+                  "  pm.sendRequest(pm.variables.replaceIn('{{baseUrl}}/api/classes'), (err2, cls) => {",
+                  "    pm.test('available teachers are the full list minus one form teacher per class, in the same order', () => {",
+                  "      pm.expect(err1).to.equal(null);",
+                  "      pm.expect(err2).to.equal(null);",
+                  "      const allTeachers = all.json().data;",
+                  "      const allClasses = cls.json().data;",
+                  "      pm.expect(body.data.length).to.equal(allTeachers.length - allClasses.length);",
+                  "      const available = new Set(emails);",
+                  "      pm.expect(allTeachers.filter((t) => available.has(t.email))).to.eql(body.data);",
+                  "    });",
+                  "    pm.test('excludes form teachers (e.g. seeded Mary and Ken) whose name is unique', () => {",
+                  "      const allTeachers = all.json().data;",
+                  "      const formTeacherNames = new Set(cls.json().data.map((c) => c.formTeacher.name));",
+                  "      const count = (name) => allTeachers.filter((t) => t.name === name).length;",
+                  "      allTeachers",
+                  "        .filter((t) => formTeacherNames.has(t.name) && count(t.name) === 1)",
+                  "        .forEach((t) => pm.expect(emails, t.email).not.to.include(t.email));",
+                  "      allTeachers",
+                  "        .filter((t) => !formTeacherNames.has(t.name))",
+                  "        .forEach((t) => pm.expect(emails, t.email).to.include(t.email));",
+                  "    });",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers?available=true",
+            "description": "A12: only teachers who are not yet a form teacher, same item shape and order as GET /api/teachers."
+          }
+        },
+        {
+          "name": "List available teachers — invalid value (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'available: Must be true or false' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers?available=yes"
           }
         }
       ]

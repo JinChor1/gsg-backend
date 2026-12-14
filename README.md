@@ -93,12 +93,15 @@ Postman: import `docs/postman/gsg-api.postman_collection.json` and the `gsg-loca
 
 ## API
 
-| Method | Path            | Success                   |
-| ------ | --------------- | ------------------------- |
-| POST   | `/api/teachers` | 201                       |
-| GET    | `/api/teachers` | 200 `{ data: Teacher[] }` |
-| POST   | `/api/classes`  | 201 `Class`               |
-| GET    | `/api/classes`  | 200 `{ data: Class[] }`   |
+| Method | Path                           | Success                                                  |
+| ------ | ------------------------------ | -------------------------------------------------------- |
+| POST   | `/api/teachers`                | 201                                                      |
+| GET    | `/api/teachers`                | 200 `{ data: Teacher[] }`                                |
+| GET    | `/api/teachers?available=true` | 200 `{ data: Teacher[] }`, only teachers without a class |
+| POST   | `/api/classes`                 | 201 `Class`                                              |
+| GET    | `/api/classes`                 | 200 `{ data: Class[] }`                                  |
+
+`available` is optional: `true` lists only teachers who are not yet a form teacher (for the Add Class form), `false` or omitted lists all of them; any other value gets `400` `{ "error": "available: Must be true or false" }`.
 
 Errors: 4xx/5xx with `{ "error": "message" }`. Full contract: [docs/openapi.json](docs/openapi.json) (OpenAPI 3.1, generated from the validation schemas with `npm run docs:openapi`; open it in [Swagger Editor](https://editor.swagger.io/) or import it into Postman). Postman collection: [docs/postman](docs/postman/).
 
@@ -114,6 +117,7 @@ The assignment leaves some rules open; these were confirmed with the project own
 - `POST /api/classes` with a `teacherEmail` that matches no teacher gets `400`; a teacher who is already a form teacher, or a duplicate level + name, gets `409`.
 - Unknown body fields are ignored; a missing or wrong `Content-Type` gets `400`.
 - Lists are returned oldest first and are not paginated (the specified shape has no paging fields).
+- `GET /api/teachers?available=true` (added for the Add Class form) returns only teachers who are not yet a form teacher, in the same shape and order.
 
 ## Hosted
 
@@ -126,7 +130,7 @@ The assignment fixes the four endpoints and their shapes, so this API implements
 1. **Return identifiers.** Responses carry no `id`, so a client can't address one teacher or class. Add `id` to every resource and return `Location: /api/teachers/{id}` with each `201`.
 2. **Reference teachers by id, not email.** `POST /api/classes` takes `teacherEmail`, which breaks if a teacher's email ever changes. Accept `formTeacherId` (keep `teacherEmail` during a deprecation period).
 3. **Pagination and filtering.** Lists are unbounded today. Add `?limit=&cursor=` with a `meta: { nextCursor }` object alongside `data`, and filters such as `GET /api/classes?level=Primary%201`.
-4. **A query for the class form.** The "add class" screen needs teachers who aren't yet form teachers: `GET /api/teachers?available=true` saves the client from joining two lists and avoids a guaranteed `409`.
+4. **A query for the class form.** Done: `GET /api/teachers?available=true` lists teachers who aren't yet form teachers, so the "add class" screen doesn't join two lists or hit a guaranteed `409` ([ADR-019](docs/DECISIONS.md)). The same pattern extends to other filters.
 5. **Machine-readable errors.** Keep `error` for humans and add a stable `code` and `field`, e.g. `{ "error": "level: Must be one of …", "code": "VALIDATION_FAILED", "field": "level" }`, or adopt RFC 9457 `application/problem+json`. Clients then don't have to parse messages, and the messages can be reworded or translated freely.
 6. **Report every validation problem at once.** Return all failing fields (`errors: [{ field, message }]`) instead of only the first, so a form can highlight everything in one round trip.
 7. **Complete the resources.** `GET /api/teachers/{email or id}`, `PATCH` and `DELETE` for teachers and classes, with `409` when deleting a teacher who is still a form teacher.

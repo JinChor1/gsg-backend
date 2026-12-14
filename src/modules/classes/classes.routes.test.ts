@@ -2,6 +2,7 @@ import request from 'supertest'
 import { createFakeDb, pgDriverError } from '../../test/fake-db.js'
 import { buildTestApp, createFakeRedis } from '../../test/test-app.js'
 import type { Teacher } from '../teachers/teachers.schema.js'
+import { TEACHERS_AVAILABLE_CACHE_KEY } from '../teachers/teachers.service.js'
 import { CLASSES_LIST_CACHE_KEY } from './classes.service.js'
 
 const mary: Teacher = {
@@ -197,6 +198,25 @@ describe('POST /api/classes', () => {
     await request(app)
       .get('/api/classes')
       .expect(200, { data: [created1A, created2B] })
+  })
+
+  it('invalidates GET /api/teachers?available=true after a successful create', async () => {
+    const { app, redis } = setup()
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(200, { data: [mary, john] })
+    await flush()
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(true)
+
+    await request(app).post('/api/classes').send(class1A).expect(201)
+    expect(redis.store.has(TEACHERS_AVAILABLE_CACHE_KEY)).toBe(false)
+    await request(app)
+      .get('/api/teachers?available=true')
+      .expect(200, { data: [john] })
+    // The full list is unchanged and still lists the new form teacher.
+    await request(app)
+      .get('/api/teachers')
+      .expect(200, { data: [mary, john] })
   })
 })
 

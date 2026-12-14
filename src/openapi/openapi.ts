@@ -13,6 +13,7 @@ import {
   SG_CONTACT_NUMBER,
   SUBJECTS,
   createTeacherBody,
+  listTeachersQuery,
 } from '../modules/teachers/teachers.schema.js'
 
 type Meta = { id?: string; description?: string; examples?: unknown[] }
@@ -123,7 +124,9 @@ function componentSchemas(): Record<string, JsonObject> {
   )
   component(z.strictObject({ data: z.array(teacher) }), {
     id: 'TeacherList',
-    description: 'All teachers, oldest first (unpaginated).',
+    description:
+      'Teachers, oldest first (unpaginated): all of them, or only those who are not yet a ' +
+      'form teacher with `available=true`.',
     examples: [{ data: [MARY, KEN] }],
   })
   component(z.strictObject({ data: z.array(schoolClass) }), {
@@ -171,6 +174,19 @@ function componentSchemas(): Record<string, JsonObject> {
   }
   return result
 }
+
+/** JSON Schema of one query parameter, as clients send it (from the route's Zod schema). */
+function queryParamSchema(schema: z.ZodType): JsonObject {
+  const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, {
+    target: 'draft-2020-12',
+    io: 'input',
+    unrepresentable: 'throw',
+  }) as JsonObject
+  return rest
+}
+
+/** `GET /api/teachers?available=…` (A12). */
+export const AVAILABLE_ERROR = 'available: Must be true or false'
 
 const schemaRef = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 const responseRef = (name: string) => ({ $ref: `#/components/responses/${name}` })
@@ -326,15 +342,40 @@ export function buildOpenApiDocument() {
           tags: ['Teachers'],
           operationId: 'listTeachers',
           summary: 'List teachers',
+          description:
+            'All teachers, or with `available=true` only those who are not yet the form ' +
+            'teacher of a class (for choosing a form teacher). Other query parameters are ignored.',
+          parameters: [
+            {
+              name: 'available',
+              in: 'query',
+              required: false,
+              description:
+                '`true`: only teachers who are not the form teacher of any class. `false` or ' +
+                'omitted: all teachers. Exactly `true` or `false` (lower case, given once); ' +
+                'anything else returns 400.',
+              schema: queryParamSchema(listTeachersQuery.shape.available),
+              example: 'true',
+            },
+          ],
           responses: {
             '200': {
-              description: 'All teachers, oldest first (unpaginated).',
+              description:
+                'Teachers, oldest first (unpaginated). Items have the same shape with or ' +
+                'without `available`.',
               content: json(schemaRef('TeacherList'), {
                 teachers: { summary: 'Two teachers', value: { data: [MARY, KEN] } },
+                available: {
+                  summary: '`?available=true` while Mary is the form teacher of Class 1A',
+                  value: { data: [KEN] },
+                },
                 empty: { summary: 'No teachers yet', value: { data: [] } },
               }),
             },
             '304': notModified,
+            '400': errorResponse('Invalid query parameter.', {
+              invalidAvailable: ['`available` is not `true` or `false`', AVAILABLE_ERROR],
+            }),
             ...getErrors,
           },
         },

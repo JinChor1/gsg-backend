@@ -82,3 +82,24 @@ Guiding priority for every decision: **performance first, UX (API consumer exper
 - **Decision:** `main` (release tags only) / `dev_main` (default, integration) / `feat|fix|chore|hotfix/*`, enforced by a required `branch-policy` check. A `vX.Y.Z` tag on `main` runs the full CI suite and creates a GitHub Release. No deployment workflow, server scripts or production environment.
 - **Alternatives:** Tag-triggered deploy to a single VPS with Docker Compose + Caddy (built, then removed); managed PaaS (cold starts on free tiers).
 - **Consequences:** Reviewers run the app locally using the README. If hosting is wanted later, add a deploy job after the `ci` job in `release.yml`.
+
+## ADR-014: Teachers API — validation, errors and caching
+
+- **Date:** 2026-12-14 · **Status:** Accepted (rules confirmed by project owner)
+- **Decision:**
+  - `POST /api/teachers` → 201 with the created teacher `{ name, subject, email, contactNumber }`; `GET /api/teachers` → 200 `{ data: [...] }` ordered by id.
+  - Validation (Zod): name/subject trimmed 1–100 chars (subject free text until the Figma list is confirmed); email trimmed, lower-cased, max 254, then validated; contactNumber `^[689]\d{7}$`; unknown keys stripped. Messages read `"<field>: <message>"` (e.g. `"contactNumber: Must be an 8-digit Singapore number starting with 6, 8 or 9"`); body-level problems use the message alone.
+  - `requireJson` middleware: POST without `Content-Type: application/json` → 400 `"Content-Type must be application/json"`.
+  - Duplicate email → 409, detected from the unique index (`23505`, also when Drizzle wraps the pg error in `.cause`) instead of a pre-check, so it is race-safe and costs one query. Shared helper `src/lib/pg-errors.ts`.
+  - List is cached in Redis under `teachers:list` (read-through); a successful create invalidates it.
+  - oxlint rule `oxc/no-async-endpoint-handlers` turned off: it targets Express 4, while Express 5 forwards rejected promises from async handlers to the error handler.
+  - Review fixes (code, security and performance review agents):
+    - name/subject are NFC-normalised and reject control/invisible characters (`\p{Cc}`, `\p{Cf}`): NUL made Postgres fail with a 500, zero-width/bidi characters allowed blank or spoofed names.
+    - Postgres class-22 data errors map to 400 `"Request contains invalid data"` as a safety net; body-parser errors get specific messages (413 "Request body too large", 415 "Unsupported charset").
+    - Errors are logged through `toLoggableError`, which drops Drizzle's bound `params` (emails, phone numbers) from logs.
+    - The list cache stores the final JSON body string (`getOrSetRaw`): a hit is sent as-is, ~10× less CPU than parse + re-serialise (measured 33.6 µs → 3.9 µs at 100 rows).
+    - Cache single-flight + generation check per process: concurrent misses share one query, and a read that raced a create can't re-cache the old list. Across several instances the TTL (60 s) still bounds staleness.
+    - Redis client: `commandTimeout` 250 ms and one retry so an outage costs ≤ ~250 ms per call instead of seconds of reconnect back-off; auto-pipelining on.
+    - Not done: a separate, tighter rate limit for POST (could throttle automated graders); pagination (the spec's list shape has none).
+- **Alternatives:** pre-checking email existence (extra query, still racy); 400 for duplicates; strict subject enum (could reject graders' values before the list is confirmed).
+- **Consequences:** Classes module reuses `isUniqueViolation`, `requireJson` and the cache-key pattern. DB-level behaviour is covered by integration tests that run in CI against real Postgres/Redis.

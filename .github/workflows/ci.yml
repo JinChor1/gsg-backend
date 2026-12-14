@@ -37,6 +37,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgres://gsg:gsg@localhost:5432/gsg
       REDIS_URL: redis://localhost:6379
+      RUN_INT_TESTS: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -52,7 +53,7 @@ jobs:
         run: npm run typecheck
       - name: Migrations apply cleanly
         run: npm run db:migrate
-      - name: Unit tests
+      - name: Tests (unit + integration against Postgres/Redis)
         run: npm run test:coverage -- --ci
       - name: Build
         run: npm run build

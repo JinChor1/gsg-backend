@@ -4,7 +4,7 @@
 
 Node.js + TypeScript REST API for administrators to register teachers and classes (GSG full-stack take-home). Frontend: [gsg-frontend](https://github.com/JinChor1/gsg-frontend).
 
-> Status: project scaffold. Endpoints are listed in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: teachers endpoints done; classes endpoints next ([docs/ROADMAP.md](docs/ROADMAP.md)).
 
 **Stack:** Node 22 · TypeScript · Express 5 · PostgreSQL 17 + Drizzle ORM · Redis 7 (cache + rate limit) · Zod · pino · Jest + supertest.
 

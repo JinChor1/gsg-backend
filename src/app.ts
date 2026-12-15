@@ -11,7 +11,12 @@ import type { Env } from './config/env.js'
 import type { Database } from './db/client.js'
 import type { Cache } from './lib/cache.js'
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js'
+import { classesRouter } from './modules/classes/classes.routes.js'
 import { healthRouter } from './modules/health/health.routes.js'
+import { teachersRouter } from './modules/teachers/teachers.routes.js'
+
+/** Body of a 429 from the `/api` rate limiter (documented in the OpenAPI file). */
+export const RATE_LIMIT_MESSAGE = 'Too many requests, please try again later'
 
 export type AppDeps = {
   env: Env
@@ -51,7 +56,7 @@ export function createApp(deps: AppDeps) {
         legacyHeaders: false,
         // Fail open: a Redis outage must not take the API down.
         passOnStoreError: true,
-        message: { error: 'Too many requests, please try again later' },
+        message: { error: RATE_LIMIT_MESSAGE },
         // Shared counter across instances; survives restarts.
         store: new RedisStore({
           prefix: 'rl:',
@@ -61,7 +66,9 @@ export function createApp(deps: AppDeps) {
       }),
     )
   }
-  // Feature routers mount here, e.g. api.use('/teachers', teachersRouter(deps))
+  // Feature routers mount here.
+  api.use('/teachers', teachersRouter(deps))
+  api.use('/classes', classesRouter(deps))
   app.use('/api', api)
 
   app.use(notFoundHandler)

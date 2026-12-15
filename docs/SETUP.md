@@ -23,7 +23,7 @@ Prereqs: Node ≥ 22, Docker Desktop.
 ```bash
 cp .env.example .env
 npm ci
-npm run db:up        # postgres + redis
+npm run db:up        # postgres + redis only (full stack: npm run docker:up, see README)
 npm run db:migrate
 npm run dev          # http://localhost:3000
 ```
@@ -32,16 +32,21 @@ Check: `curl localhost:3000/health/ready` → `{"status":"ok","db":true,"redis":
 
 ## Scripts
 
-| Script                                     | Purpose                                 |
-| ------------------------------------------ | --------------------------------------- |
-| `dev`                                      | tsx watch with `.env`                   |
-| `build` / `start`                          | compile to `dist/`, run compiled server |
-| `typecheck`                                | `tsc` over src + tests                  |
-| `lint`                                     | oxlint, warnings fail                   |
-| `format` / `format:check`                  | Prettier                                |
-| `test` / `test:watch` / `test:coverage`    | Jest (coverage ≥ 70%)                   |
-| `db:up` / `db:down`                        | docker compose                          |
-| `db:generate` / `db:migrate` / `db:studio` | drizzle-kit                             |
+| Script                                                      | Purpose                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `dev`                                                       | tsx watch with `.env`                                        |
+| `build` / `start`                                           | compile to `dist/`, run compiled server                      |
+| `typecheck`                                                 | `tsc` over src + tests                                       |
+| `lint`                                                      | oxlint, warnings fail                                        |
+| `format` / `format:check`                                   | Prettier                                                     |
+| `test` / `test:watch` / `test:coverage`                     | Jest (coverage ≥ 70%)                                        |
+| `db:up` / `db:down`                                         | docker compose (postgres + redis only)                       |
+| `docker:up` / `docker:down` / `docker:logs` / `docker:seed` | full stack in Docker Compose                                 |
+| `docs:openapi` / `docs:openapi:check`                       | regenerate / verify `docs/openapi.json` from the Zod schemas |
+| `db:migrate:prod`                                           | migrations with drizzle-orm (no drizzle-kit), from `dist/`   |
+| `db:generate` / `db:migrate` / `db:studio`                  | drizzle-kit                                                  |
+| `db:seed` (`-- --reset`)                                    | PDF sample data; adds missing rows only                      |
+| `test:postman`                                              | newman runs the Postman collection                           |
 
 ## Environment variables
 

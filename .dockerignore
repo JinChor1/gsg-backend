@@ -1,6 +1,16 @@
+# Keep the build context small and free of secrets/host artefacts:
+# the image builds its own node_modules and dist.
 node_modules
 dist
 coverage
 .env
+.env.*
+.git
+.gitignore
+.gitattributes
+.github
 .claude
+.vscode
+.idea
 docs
+*.log

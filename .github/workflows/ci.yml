@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev_main]
   pull_request:
+  # Reused by release.yml so a tag is only deployed after the full check suite passes.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -35,6 +37,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgres://gsg:gsg@localhost:5432/gsg
       REDIS_URL: redis://localhost:6379
+      RUN_INT_TESTS: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -50,7 +53,9 @@ jobs:
         run: npm run typecheck
       - name: Migrations apply cleanly
         run: npm run db:migrate
-      - name: Unit tests
+      - name: Seed sample data (re-run + --reset)
+        run: npm run db:seed && npm run db:seed && npm run db:seed -- --reset
+      - name: Tests (unit + integration against Postgres/Redis)
         run: npm run test:coverage -- --ci
       - name: Build
         run: npm run build
@@ -60,6 +65,10 @@ jobs:
           for i in $(seq 1 20); do curl -fs localhost:3000/health/ready && break; sleep 1; done
           curl -fs localhost:3000/health/ready
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/unknown)" = 404
+      # Contract tests against the compiled server started above (still running on :3000).
+      # ~20 /api requests, well under the production rate limit (RATE_LIMIT_MAX=300/min).
+      - name: Postman collection (newman)
+        run: npm run test:postman
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v7
@@ -83,3 +92,44 @@ jobs:
           tags: gsg-backend:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Full stack from docker-compose.yml (image build, migrations, API, seed) as a user runs it.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start stack (build, migrate, wait for healthchecks)
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Health
+        run: curl -fsS localhost:3000/health/ready
+      - name: Create and list a teacher
+        run: |
+          code=$(curl -sS -o /tmp/post.json -w '%{http_code}' -X POST localhost:3000/api/teachers \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Compose","subject":"English Language","email":"compose.ci@example.com","contactNumber":"91234567"}')
+          cat /tmp/post.json; echo
+          test "$code" = 201
+          curl -fsS localhost:3000/api/teachers | tee /tmp/teachers.json; echo
+          grep -q '"email":"compose.ci@example.com"' /tmp/teachers.json
+      - name: Seed from the image and list classes
+        run: |
+          docker compose run --rm api node dist/db/seed.cli.js
+          curl -fsS localhost:3000/api/classes | tee /tmp/classes.json; echo
+          grep -q '"name":"Class 1A"' /tmp/classes.json
+      - name: Seed --reset
+        run: |
+          docker compose run --rm api node dist/db/seed.cli.js --reset
+          curl -fsS localhost:3000/api/teachers | tee /tmp/teachers.json; echo
+          ! grep -q 'compose.ci@example.com' /tmp/teachers.json
+      - name: Migrations are idempotent (restart re-runs them)
+        run: |
+          docker compose restart api
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS localhost:3000/health/ready
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

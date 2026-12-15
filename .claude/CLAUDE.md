@@ -10,12 +10,13 @@ REST API for administrators to manage **teachers** and **classes**. The exact co
 
 ## Stack
 
-Node 22 · TypeScript 7 (strict, NodeNext ESM) · Express 5 · PostgreSQL 17 + Drizzle ORM (node-postgres pool) · Redis 7 (ioredis) · Zod 4 · pino/pino-http · helmet · cors · express-rate-limit (Redis store) · Jest 30 (SWC) + supertest · oxlint · Prettier · Docker Compose (local Postgres + Redis).
+Node 22 · TypeScript 7 (strict, NodeNext ESM) · Express 5 · PostgreSQL 17 + Drizzle ORM (node-postgres pool) · Redis 7 (ioredis) · Zod 4 · pino/pino-http · helmet · cors · express-rate-limit (Redis store) · Jest 30 (SWC) + supertest · oxlint · Prettier · Docker Compose (local Postgres + Redis, or the full stack incl. the API).
 
 ## Commands
 
 ```
-npm run db:up          # docker compose: postgres :5432, redis :6379
+npm run db:up          # docker compose: only postgres :5432, redis :6379 (for npm run dev)
+npm run docker:up      # full stack in Docker: postgres + redis + api (migrates on start)
 npm run db:migrate     # apply drizzle/ migrations
 npm run db:generate    # create a migration after editing src/db/schema.ts
 npm run dev            # tsx watch, http://localhost:3000 (reads .env)
@@ -54,6 +55,12 @@ Imports use explicit `.js` extensions (NodeNext).
 - **Security**: parameterised queries only (Drizzle), `helmet`, CORS allow-list, 10 kB JSON limit, rate limit (fail-open), no secrets in logs/code; `.env` is git-ignored.
 - **Response shapes** must equal the spec (e.g. `GET /api/classes` → `{ data: [{ level, name, formTeacher: { name } }] }`). Don't add fields without updating `docs/REQUIREMENTS.md` assumptions.
 - Ask before adding a dependency. Record notable decisions in `docs/DECISIONS.md` (`record-decision` skill). Update the Postman collection in `docs/postman/` when endpoints change.
+
+## Git workflow
+
+- Never commit to `main` or `dev_main` directly. Branch from `dev_main` as `feat/…`, `fix/…` or `chore/…` (lowercase kebab-case) and open a PR into `dev_main`; squash-merge.
+- `hotfix/…` branches start from `main`, PR into `main`, then back-merge `main` → `dev_main`.
+- Releases: PR `dev_main` → `main` with a merge commit, then tag `vX.Y.Z` on `main` — the tag runs CI and creates a GitHub Release (no hosting). Only tag when the user asks. Details: `docs/CI-CD.md`.
 
 ## Agents & skills
 
